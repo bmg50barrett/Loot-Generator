@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loot Generator</title>
+<style>
+  :root {
+    --parch: #f4ead2;
+    --parch-dark: #e6d6ae;
+    --ink: #2b1d14;
+    --red: #7a1f12;
+    --gold: #b58a2e;
+    --green: #2f6b3a;
+    --muted: #6b5a48;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    color: var(--ink);
+    background: #3a2a1e radial-gradient(circle at 50% 0%, #5a4330 0%, #2a1d14 70%) fixed;
+    min-height: 100vh;
+    padding: 24px 12px 48px;
+  }
+  .page {
+    max-width: 860px; margin: 0 auto; background: var(--parch);
+    border: 3px solid var(--gold); border-radius: 6px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.5); padding: 28px 32px 32px;
+  }
+  h1 {
+    font-variant: small-caps; color: var(--red); margin: 0 0 4px; font-size: 2rem;
+    border-bottom: 2px solid var(--gold); padding-bottom: 6px;
+  }
+  .byline { color: var(--muted); font-size: .9rem; margin: 0 0 20px; }
+  h2 { font-variant: small-caps; color: var(--red); margin: 0 0 10px; font-size: 1.35rem; }
+  h3 { font-variant: small-caps; color: var(--red); margin: 18px 0 6px; font-size: 1.1rem; }
+
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tab {
+    font-family: inherit; font-size: 1rem; font-variant: small-caps; cursor: pointer;
+    padding: 8px 16px; border: 2px solid var(--gold); border-radius: 6px;
+    background: #fffaf0; color: var(--ink);
+  }
+  .tab.active { background: var(--red); color: var(--parch); }
+
+  .card {
+    background: #fffaf0; border: 2px solid var(--gold); border-radius: 6px;
+    padding: 20px 22px; margin-bottom: 22px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 16px; }
+  label.field { display: flex; flex-direction: column; gap: 4px; }
+  label.field span { font-size: .75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  label.check { display: flex; gap: 8px; align-items: center; font-size: .95rem; }
+  select, input[type=number] {
+    font-family: inherit; font-size: 1rem; padding: 8px 10px;
+    border: 1px solid var(--gold); border-radius: 4px; background: #fffaf0; color: var(--ink);
+  }
+  .checks { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; }
+  .hint { font-size: .85rem; color: var(--muted); margin: 10px 0 0; }
+
+  .controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+  button.click {
+    font-family: inherit; font-size: 1.6rem; font-weight: bold; letter-spacing: 2px;
+    color: var(--parch); background: var(--red); border: 2px solid var(--gold); border-radius: 6px;
+    padding: 12px 32px; cursor: pointer; box-shadow: 0 4px 0 #4a120a;
+  }
+  button.click:active { transform: translateY(3px); box-shadow: 0 1px 0 #4a120a; }
+  button.small {
+    font-family: inherit; font-size: .85rem; cursor: pointer; padding: 4px 10px;
+    border: 1px solid var(--gold); border-radius: 4px; background: var(--parch); color: var(--ink);
+  }
+  button.small:hover { background: var(--parch-dark); }
+
+  .hidden { display: none !important; }
+  .res-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  .res-title { font-size: 1.8rem; font-variant: small-caps; color: var(--red); margin: 0; }
+  .total { font-size: 1.1rem; }
+  .total strong { color: var(--green); }
+
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--parch-dark); vertical-align: top; }
+  th { font-variant: small-caps; color: var(--red); }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .roll { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+  .rar { font-variant: small-caps; font-weight: bold; }
+  .rar-common { color: #5a5a5a; } .rar-uncommon { color: var(--green); } .rar-rare { color: #1f4f8a; }
+  .rar-very-rare { color: #6a2f8a; } .rar-legendary { color: #a5560f; }
+  .empty { color: var(--muted); font-style: italic; }
+  .gaps { background: #efe8d8; border: 1px dashed var(--muted); border-radius: 4px; padding: 10px 14px; font-size: .9rem; margin-top: 14px; }
+
+  footer { margin-top: 26px; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--parch-dark); padding-top: 10px; }
+  @media (max-width: 560px) { .page { padding: 18px 16px; } h1 { font-size: 1.5rem; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Loot Generator</h1>
+  <p class="byline">Random treasure for 5.5e, using the 2024 Dungeon Master's Guide tables.</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-mode="hoard">Treasure Hoard</button>
+    <button class="tab" data-mode="individual">Individual Treasure</button>
+    <button class="tab" data-mode="items">Magic Items Only</button>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <label class="field" data-show="hoard individual"><span>Monster CR</span>
+        <input type="number" id="cr" min="0" max="30" value="3"></label>
+      <label class="field" data-show="individual"><span>Number of creatures</span>
+        <input type="number" id="count" min="1" max="100" value="1"></label>
+      <label class="field" data-show="hoard items"><span>Party level</span>
+        <input type="number" id="level" min="1" max="20" value="3"></label>
+      <label class="field" data-show="hoard items"><span>Treasure theme</span>
+        <select id="theme">
+          <option value="any">Any (1d4 per item)</option>
+          <option value="arcana">Arcana</option>
+          <option value="armaments">Armaments</option>
+          <option value="implements">Implements</option>
+          <option value="relics">Relics</option>
+        </select></label>
+      <label class="field" data-show="items"><span>Number of items</span>
+        <input type="number" id="itemCount" min="1" max="20" value="1"></label>
+      <label class="field" data-show="items"><span>Rarity</span>
+        <select id="rarity">
+          <option value="roll">Roll by party level</option>
+          <option value="common">Common</option>
+          <option value="uncommon">Uncommon</option>
+          <option value="rare">Rare</option>
+          <option value="very-rare">Very Rare</option>
+          <option value="legendary">Legendary</option>
+        </select></label>
+    </div>
+    <div class="checks">
+      <label class="check" data-show="hoard individual"><input type="checkbox" id="avg"> Use average coins</label>
+      <label class="check" data-show="hoard"><input type="checkbox" id="hoarder"> Hoarder (roll twice, e.g. a dragon)</label>
+    </div>
+    <p class="hint" id="hint"></p>
+    <div class="controls">
+      <button class="click" id="go">Roll Loot</button>
+    </div>
+  </div>
+
+  <div id="result" class="card hidden" aria-live="polite"></div>
+
+  <footer>Tables: Dungeon Master's Guide (2024), Random Individual Treasure, Random Treasure Hoard, Magic Item Rarities, and Random Magic Items by theme. Item values by rarity from SRD 5.2.1. Private table tool, not for distribution.</footer>
+</div>
+
+<script>
+const DATA = {"tables":{"individual":[{"cr":[0,4],"dice":"3d6","mult":1,"unit":"gp","avg":10},{"cr":[5,10],"dice":"2d8","mult":10,"unit":"gp","avg":90},{"cr":[11,16],"dice":"2d10","mult":10,"unit":"pp","avg":110},{"cr":[17,99],"dice":"2d8","mult":100,"unit":"pp","avg":900}],"hoard":[{"cr":[0,4],"dice":"2d4","mult":100,"unit":"gp","avg":500,"items":"1d4-1"},{"cr":[5,10],"dice":"8d10","mult":100,"unit":"gp","avg":4400,"items":"1d3"},{"cr":[11,16],"dice":"8d8","mult":1000,"unit":"gp","avg":36000,"items":"1d4"},{"cr":[17,99],"dice":"6d10","mult":10000,"unit":"gp","avg":330000,"items":"1d6"}],"rarity":{"_note":"Keyed to party level, roll 1d100. Upper bound of each band; null means the rarity can't appear.","levels":[[1,4],[5,10],[11,16],[17,20]],"rows":[{"rarity":"common","max":[54,30,11,null]},{"rarity":"uncommon","max":[91,81,34,null]},{"rarity":"rare","max":[100,98,70,20]},{"rarity":"very-rare","max":[null,100,93,64]},{"rarity":"legendary","max":[null,null,100,100]}]},"themes":{"_note":"Hoard theme decides the magic item table and the kind of valuables. 'any' rolls 1d4 per item.","any":{"d4":null,"valuables":["coins","gemstones","trade-bars","trade-goods","art-objects"]},"arcana":{"d4":1,"valuables":["gemstones"]},"armaments":{"d4":2,"valuables":["coins","trade-bars"]},"implements":{"d4":3,"valuables":["coins","trade-bars","trade-goods"]},"relics":{"d4":4,"valuables":["art-objects"]}},"itemValues":{"common":100,"uncommon":400,"rare":4000,"very-rare":40000,"legendary":200000}},"themes":{"arcana":{"common":[{"min":1,"max":2,"name":"Bead of Nourishment"},{"min":3,"max":4,"name":"Bead of Refreshment"},{"min":5,"max":7,"name":"Candle of the Deep"},{"min":8,"max":10,"name":"Cloak of Billowing"},{"min":11,"max":13,"name":"Cloak of Many Fashions"},{"min":14,"max":15,"name":"Clothes of Mending"},{"min":16,"max":17,"name":"Dark Shard Amulet"},{"min":18,"max":19,"name":"Enduring Spellbook"},{"min":20,"max":21,"name":"Ersatz Eye"},{"min":22,"max":24,"name":"Hat of Vermin"},{"min":25,"max":27,"name":"Hat of Wizardry"},{"min":28,"max":29,"name":"Heward’s Handy Spice Pouch"},{"min":30,"max":31,"name":"Horn of Silent Alarm"},{"min":32,"max":33,"name":"Instrument of Illusions"},{"min":34,"max":35,"name":"Instrument of Scribing"},{"min":36,"max":37,"name":"Lock of Trickery"},{"min":38,"max":40,"name":"Mystery Key"},{"min":41,"max":42,"name":"Orb of Direction"},{"min":43,"max":44,"name":"Orb of Time"},{"min":45,"max":46,"name":"Perfume of Bewitching"},{"min":47,"max":49,"name":"Pipe of Smoke Monsters"},{"min":50,"max":52,"name":"Potion of Climbing"},{"min":53,"max":55,"name":"Potion of Comprehension"},{"min":56,"max":58,"name":"Pot of Awakening"},{"min":59,"max":60,"name":"Prosthetic Limb"},{"min":61,"max":64,"name":"Rival Coin"},{"min":65,"max":66,"name":"Rope of Mending"},{"min":67,"max":68,"name":"Ruby of the War Mage"},{"min":69,"max":82,"name":"Spell Scroll (cantrip or level 1 spell)"},{"min":83,"max":84,"name":"Staff of Adornment"},{"min":85,"max":86,"name":"Staff of Birdcalls"},{"min":87,"max":89,"name":"Staff of Flowers"},{"min":90,"max":92,"name":"Talking Doll"},{"min":93,"max":94,"name":"Tankard of Sobriety"},{"min":95,"max":97,"name":"Wand of Conducting"},{"min":98,"max":100,"name":"Wand of Pyrotechnics"}],"uncommon":[{"min":1,"max":1,"name":"Amulet of Proof against Detection and Location"},{"min":2,"max":2,"name":"Baba Yaga’s Dancing Broom"},{"min":3,"max":5,"name":"Bag of Holding"},{"min":6,"max":7,"name":"Bag of Tricks"},{"min":8,"max":8,"name":"Brooch of Shielding"},{"min":9,"max":9,"name":"Broom of Flying"},{"min":10,"max":10,"name":"Cap of Water Breathing"},{"min":11,"max":11,"name":"Circlet of Blasting"},{"min":12,"max":13,"name":"Cloak of Protection"},{"min":14,"max":14,"name":"Cloak of the Manta Ray"},{"min":15,"max":15,"name":"Decanter of Endless Water"},{"min":16,"max":16,"name":"Deck of Illusions"},{"min":17,"max":18,"name":"Driftglobe"},{"min":19,"max":20,"name":"Dust of Disappearance"},{"min":21,"max":21,"name":"Dust of Dryness"},{"min":22,"max":22,"name":"Dust of Sneezing and Choking"},{"min":23,"max":24,"name":"Elemental Gem"},{"min":25,"max":25,"name":"Enspelled Staff (cantrip or level 1 spell)"},{"min":26,"max":26,"name":"Eversmoking Bottle"},{"min":27,"max":27,"name":"Eyes of Charming"},{"min":28,"max":28,"name":"Eyes of Minute Seeing"},{"min":29,"max":30,"name":"Figurine of Wondrous Power (silver raven)"},{"min":31,"max":31,"name":"Gem of Brightness"},{"min":32,"max":32,"name":"Hag Eye"},{"min":33,"max":33,"name":"Hat of Disguise"},{"min":34,"max":34,"name":"Headband of Intellect"},{"min":35,"max":35,"name":"Helm of Comprehending Languages"},{"min":36,"max":36,"name":"Helm of Telepathy"},{"min":37,"max":37,"name":"Immovable Rod"},{"min":38,"max":38,"name":"Lantern of Revealing"},{"min":39,"max":39,"name":"Medallion of Thoughts"},{"min":40,"max":40,"name":"Mithral Armor"},{"min":41,"max":42,"name":"Necklace of Adaptation"},{"min":43,"max":43,"name":"Oil of Slipperiness"},{"min":44,"max":44,"name":"Pearl of Power"},{"min":45,"max":45,"name":"Periapt of Health"},{"min":46,"max":47,"name":"Philter of Love"},{"min":48,"max":49,"name":"Potion of Animal Friendship"},{"min":50,"max":51,"name":"Potion of Fire Breath"},{"min":52,"max":53,"name":"Potion of Giant Strength (hill)"},{"min":54,"max":55,"name":"Potion of Growth"},{"min":56,"max":57,"name":"Potion of Poison"},{"min":58,"max":59,"name":"Potion of Resistance"},{"min":60,"max":61,"name":"Potion of Water Breathing"},{"min":62,"max":62,"name":"Quaal’s Feather Token (anchor, fan, or tree)"},{"min":63,"max":63,"name":"Ring of Mind Shielding"},{"min":64,"max":65,"name":"Robe of Useful Items"},{"min":66,"max":67,"name":"Rod of the Pact Keeper"},{"min":68,"max":69,"name":"Rope of Climbing"},{"min":70,"max":70,"name":"Saddle of the Cavalier"},{"min":71,"max":72,"name":"Sending Stones"},{"min":73,"max":74,"name":"Slippers of Spider Climbing"},{"min":75,"max":82,"name":"Spell Scroll (level 2 or level 3 spell)"},{"min":83,"max":83,"name":"Staff of the Adder"},{"min":84,"max":84,"name":"Staff of the Python"},{"min":85,"max":88,"name":"Wand of Magic Detection"},{"min":89,"max":91,"name":"Wand of Magic Missiles"},{"min":92,"max":93,"name":"Wand of Secrets"},{"min":94,"max":95,"name":"Wand of the War Mage, +1"},{"min":96,"max":97,"name":"Wand of Web"},{"min":98,"max":99,"name":"Wind Fan"},{"min":100,"max":100,"name":"Winged Boots"}],"rare":[{"min":1,"max":1,"name":"Bag of Beans"},{"min":2,"max":3,"name":"Bead of Force"},{"min":4,"max":4,"name":"Bowl of Commanding Water Elementals"},{"min":5,"max":6,"name":"Bracers of Defense"},{"min":7,"max":7,"name":"Brazier of Commanding Fire Elementals"},{"min":8,"max":9,"name":"Cape of the Mountebank"},{"min":10,"max":10,"name":"Censer of Controlling Air Elementals"},{"min":11,"max":12,"name":"Chime of Opening"},{"min":13,"max":14,"name":"Cloak of Displacement"},{"min":15,"max":16,"name":"Cloak of the Bat"},{"min":17,"max":17,"name":"Cube of Force"},{"min":18,"max":18,"name":"Cube of Summoning"},{"min":19,"max":19,"name":"Daern’s Instant Fortress"},{"min":20,"max":21,"name":"Enspelled Staff (level 2 or 3 spell)"},{"min":22,"max":23,"name":"Figurine of Wondrous Power (bronze griffon, ebony fly, golden lions, ivory goats, marble elephant, onyx dog, or serpentine owl)"},{"min":24,"max":25,"name":"Folding Boat"},{"min":26,"max":27,"name":"Gem of Seeing"},{"min":28,"max":28,"name":"Helm of Teleportation"},{"min":29,"max":30,"name":"Heward’s Handy Haversack"},{"min":31,"max":32,"name":"Horseshoes of Speed"},{"min":33,"max":34,"name":"Ioun Stone (reserve)"},{"min":35,"max":35,"name":"Iron Bands of Bilarro"},{"min":36,"max":36,"name":"Mantle of Spell Resistance"},{"min":37,"max":38,"name":"Necklace of Fireballs"},{"min":39,"max":39,"name":"Oil of Etherealness"},{"min":40,"max":40,"name":"Portable Hole"},{"min":41,"max":42,"name":"Potion of Clairvoyance"},{"min":43,"max":44,"name":"Potion of Diminution"},{"min":45,"max":46,"name":"Potion of Gaseous Form"},{"min":47,"max":47,"name":"Potion of Giant Strength (fire)"},{"min":48,"max":49,"name":"Potion of Giant Strength (frost or stone)"},{"min":50,"max":51,"name":"Potion of Heroism"},{"min":52,"max":53,"name":"Potion of Invisibility"},{"min":54,"max":55,"name":"Potion of Invulnerability"},{"min":56,"max":57,"name":"Potion of Mind Reading"},{"min":58,"max":59,"name":"Quaal’s Feather Token (bird, swan boat, or whip)"},{"min":60,"max":61,"name":"Ring of Feather Falling"},{"min":62,"max":62,"name":"Ring of Spell Storing"},{"min":63,"max":63,"name":"Ring of X-ray Vision"},{"min":64,"max":65,"name":"Robe of Eyes"},{"min":66,"max":66,"name":"Rod of Rulership"},{"min":67,"max":68,"name":"Rod of the Pact Keeper, +2"},{"min":69,"max":70,"name":"Scroll of Protection"},{"min":71,"max":75,"name":"Spell Scroll (level 4 or level 5 spell)"},{"min":76,"max":77,"name":"Staff of Charming"},{"min":78,"max":79,"name":"Staff of Swarming Insects"},{"min":80,"max":81,"name":"Staff of Withering"},{"min":82,"max":82,"name":"Stone of Controlling Earth Elementals"},{"min":83,"max":84,"name":"Wand of Binding"},{"min":85,"max":86,"name":"Wand of Fear"},{"min":87,"max":90,"name":"Wand of Fireballs"},{"min":91,"max":94,"name":"Wand of Lightning Bolts"},{"min":95,"max":96,"name":"Wand of the War Mage, +2"},{"min":97,"max":98,"name":"Wand of Wonder"},{"min":99,"max":100,"name":"Wings of Flying"}],"very-rare":[{"min":1,"max":2,"name":"Amulet of the Planes"},{"min":3,"max":4,"name":"Bag of Devouring"},{"min":5,"max":6,"name":"Carpet of Flying"},{"min":7,"max":8,"name":"Cauldron of Rebirth"},{"min":9,"max":10,"name":"Cloak of Arachnida"},{"min":11,"max":12,"name":"Crystal Ball"},{"min":13,"max":13,"name":"Dancing Sword"},{"min":14,"max":14,"name":"Efreeti Bottle"},{"min":15,"max":16,"name":"Enspelled Staff (level 4 or 5 spell)"},{"min":17,"max":18,"name":"Figurine of Wondrous Power (obsidian steed)"},{"min":19,"max":20,"name":"Hat of Many Spells"},{"min":21,"max":22,"name":"Helm of Brilliance"},{"min":23,"max":24,"name":"Horseshoes of a Zephyr"},{"min":25,"max":26,"name":"Ioun Stone (absorption, fortitude, intellect, or leadership)"},{"min":27,"max":28,"name":"Manual of Golems (clay, flesh, iron, or stone)"},{"min":29,"max":29,"name":"Mirror of Life Trapping"},{"min":30,"max":31,"name":"Nolzur’s Marvelous Pigments"},{"min":32,"max":34,"name":"Oil of Sharpness"},{"min":35,"max":38,"name":"Potion of Flying"},{"min":39,"max":42,"name":"Potion of Giant Strength (cloud)"},{"min":43,"max":46,"name":"Potion of Greater Invisibility"},{"min":47,"max":49,"name":"Potion of Longevity"},{"min":50,"max":53,"name":"Potion of Speed"},{"min":54,"max":57,"name":"Potion of Vitality"},{"min":58,"max":59,"name":"Ring of Regeneration"},{"min":60,"max":61,"name":"Ring of Shooting Stars"},{"min":62,"max":63,"name":"Ring of Telekinesis"},{"min":64,"max":65,"name":"Robe of Scintillating Colors"},{"min":66,"max":67,"name":"Robe of Stars"},{"min":68,"max":69,"name":"Rod of Absorption"},{"min":70,"max":71,"name":"Rod of Security"},{"min":72,"max":73,"name":"Rod of the Pact Keeper, +3"},{"min":74,"max":85,"name":"Spell Scroll (level 6, level 7, or level 8 spell)"},{"min":86,"max":87,"name":"Staff of Fire"},{"min":88,"max":89,"name":"Staff of Frost"},{"min":90,"max":90,"name":"Staff of Power"},{"min":91,"max":92,"name":"Staff of Thunder and Lightning"},{"min":93,"max":94,"name":"Tome of Clear Thought"},{"min":95,"max":97,"name":"Wand of Polymorph"},{"min":98,"max":100,"name":"Wand of the War Mage, +3"}],"legendary":[{"min":1,"max":4,"name":"Apparatus of Kwalish"},{"min":5,"max":8,"name":"Cloak of Invisibility"},{"min":9,"max":12,"name":"Crystal Ball of Mind Reading"},{"min":13,"max":16,"name":"Crystal Ball of Telepathy"},{"min":17,"max":20,"name":"Crystal Ball of True Seeing"},{"min":21,"max":22,"name":"Cubic Gate"},{"min":23,"max":23,"name":"Deck of Many Things"},{"min":24,"max":27,"name":"Enspelled Staff (level 6, 7, or 8 spell)"},{"min":28,"max":31,"name":"Ioun Stone (greater absorption, mastery, or regeneration)"},{"min":32,"max":33,"name":"Iron Flask"},{"min":34,"max":41,"name":"Potion of Giant Strength (storm)"},{"min":42,"max":45,"name":"Ring of Djinni Summoning"},{"min":46,"max":49,"name":"Ring of Elemental Command (air, earth, fire, or water)"},{"min":50,"max":53,"name":"Ring of Invisibility"},{"min":54,"max":57,"name":"Ring of Spell Turning"},{"min":58,"max":58,"name":"Ring of Three Wishes"},{"min":59,"max":59,"name":"Robe of the Archmagi"},{"min":60,"max":61,"name":"Scroll of Titan Summoning"},{"min":62,"max":65,"name":"Sovereign Glue"},{"min":66,"max":83,"name":"Spell Scroll (level 9 spell)"},{"min":84,"max":84,"name":"Sphere of Annihilation"},{"min":85,"max":85,"name":"Staff of the Magi"},{"min":86,"max":88,"name":"Talisman of the Sphere"},{"min":89,"max":92,"name":"Tome of the Stilled Tongue"},{"min":93,"max":96,"name":"Universal Solvent"},{"min":97,"max":100,"name":"Well of Many Worlds"}]},"armaments":{"common":[{"min":1,"max":10,"name":"Armor of Gleaming"},{"min":11,"max":20,"name":"Cast-Off Armor"},{"min":21,"max":30,"name":"Dread Helm"},{"min":31,"max":40,"name":"Moon-Touched Sword"},{"min":41,"max":50,"name":"Shield of Expression"},{"min":51,"max":60,"name":"Silvered Weapon"},{"min":61,"max":70,"name":"Smoldering Armor"},{"min":71,"max":80,"name":"Sylvan Talon"},{"min":81,"max":90,"name":"Veteran’s Cane"},{"min":91,"max":100,"name":"Walloping Ammunition"}],"uncommon":[{"min":1,"max":4,"name":"Adamantine Armor"},{"min":5,"max":8,"name":"Adamantine Weapon"},{"min":9,"max":13,"name":"Ammunition, +1"},{"min":14,"max":18,"name":"Bracers of Archery"},{"min":19,"max":23,"name":"Enspelled Armor (cantrip or level 1 spell)"},{"min":24,"max":28,"name":"Enspelled Weapon (cantrip or level 1 spell)"},{"min":29,"max":33,"name":"Gauntlets of Ogre Power"},{"min":34,"max":38,"name":"Javelin of Lightning"},{"min":39,"max":43,"name":"Mariner’s Armor"},{"min":44,"max":48,"name":"Mithral Armor"},{"min":49,"max":53,"name":"Potion of Giant Strength (hill)"},{"min":54,"max":58,"name":"Potion of Pugilism"},{"min":59,"max":62,"name":"Quiver of Ehlonna"},{"min":63,"max":66,"name":"Saddle of the Cavalier"},{"min":67,"max":71,"name":"Sentinel Shield"},{"min":72,"max":76,"name":"Shield, +1"},{"min":77,"max":81,"name":"Sword of Vengeance"},{"min":82,"max":85,"name":"Trident of Fish Command"},{"min":86,"max":90,"name":"Weapon, +1"},{"min":91,"max":95,"name":"Weapon of Warning"},{"min":96,"max":100,"name":"Wraps of Unarmed Power, +1"}],"rare":[{"min":1,"max":3,"name":"Ammunition, +2"},{"min":4,"max":7,"name":"Armor, +1"},{"min":8,"max":10,"name":"Armor of Resistance"},{"min":11,"max":13,"name":"Armor of Vulnerability"},{"min":14,"max":15,"name":"Arrow-Catching Shield"},{"min":16,"max":18,"name":"Belt of Giant Strength (hill)"},{"min":19,"max":20,"name":"Berserker Axe"},{"min":21,"max":22,"name":"Daern’s Instant Fortress"},{"min":23,"max":25,"name":"Dagger of Venom"},{"min":26,"max":28,"name":"Dragon Slayer"},{"min":29,"max":31,"name":"Elven Chain"},{"min":32,"max":34,"name":"Enspelled Armor (level 2 or 3 spell)"},{"min":35,"max":37,"name":"Enspelled Weapon (level 2 or 3 spell)"},{"min":38,"max":40,"name":"Flame Tongue"},{"min":41,"max":43,"name":"Giant Slayer"},{"min":44,"max":46,"name":"Horn of Blasting"},{"min":47,"max":48,"name":"Horn of Valhalla (brass or silver)"},{"min":49,"max":51,"name":"Ioun Stone (protection)"},{"min":52,"max":54,"name":"Mace of Disruption"},{"min":55,"max":57,"name":"Mace of Smiting"},{"min":58,"max":60,"name":"Mace of Terror"},{"min":61,"max":63,"name":"Potion of Giant Strength (fire)"},{"min":64,"max":66,"name":"Potion of Giant Strength (frost or stone)"},{"min":67,"max":69,"name":"Potion of Heroism"},{"min":70,"max":72,"name":"Potion of Invulnerability"},{"min":73,"max":75,"name":"Ring of Protection"},{"min":76,"max":78,"name":"Ring of the Ram"},{"min":79,"max":81,"name":"Shield, +2"},{"min":82,"max":84,"name":"Shield of Missile Attraction"},{"min":85,"max":86,"name":"Sun Blade"},{"min":87,"max":88,"name":"Sword of Life Stealing"},{"min":89,"max":90,"name":"Sword of Wounding"},{"min":91,"max":92,"name":"Tentacle Rod"},{"min":93,"max":94,"name":"Vicious Weapon"},{"min":95,"max":97,"name":"Weapon, +2"},{"min":98,"max":100,"name":"Wraps of Unarmed Power, +2"}],"very-rare":[{"min":1,"max":3,"name":"Ammunition, +3"},{"min":4,"max":6,"name":"Ammunition of Slaying"},{"min":7,"max":9,"name":"Animated Shield"},{"min":10,"max":12,"name":"Armor, +2"},{"min":13,"max":14,"name":"Belt of Giant Strength (fire)"},{"min":15,"max":17,"name":"Belt of Giant Strength (frost or stone)"},{"min":18,"max":19,"name":"Dancing Sword"},{"min":20,"max":22,"name":"Demon Armor"},{"min":23,"max":25,"name":"Dragon Scale Mail"},{"min":26,"max":28,"name":"Dwarven Plate"},{"min":29,"max":31,"name":"Dwarven Thrower"},{"min":32,"max":34,"name":"Energy Bow"},{"min":35,"max":37,"name":"Enspelled Armor (level 4 or 5 spell)"},{"min":38,"max":40,"name":"Enspelled Weapon (level 4 or 5 spell)"},{"min":41,"max":43,"name":"Executioner’s Axe"},{"min":44,"max":46,"name":"Frost Brand"},{"min":47,"max":49,"name":"Horn of Valhalla (bronze)"},{"min":50,"max":52,"name":"Ioun Stone (strength)"},{"min":53,"max":55,"name":"Lute of Thunderous Thumping"},{"min":56,"max":58,"name":"Manual of Gainful Exercise"},{"min":59,"max":61,"name":"Nine Lives Stealer"},{"min":62,"max":64,"name":"Oathbow"},{"min":65,"max":68,"name":"Oil of Sharpness"},{"min":69,"max":72,"name":"Potion of Giant Strength (cloud)"},{"min":73,"max":75,"name":"Quarterstaff of the Acrobat"},{"min":76,"max":78,"name":"Scimitar of Speed"},{"min":79,"max":82,"name":"Shield, +3"},{"min":83,"max":85,"name":"Shield of the Cavalier"},{"min":86,"max":88,"name":"Spellguard Shield"},{"min":89,"max":91,"name":"Sword of Sharpness"},{"min":92,"max":94,"name":"Thunderous Greatclub"},{"min":95,"max":97,"name":"Weapon, +3"},{"min":98,"max":100,"name":"Wraps of Unarmed Power, +3"}],"legendary":[{"min":1,"max":6,"name":"Armor, +3"},{"min":7,"max":12,"name":"Armor of Invulnerability"},{"min":13,"max":18,"name":"Belt of Giant Strength (cloud)"},{"min":19,"max":21,"name":"Belt of Giant Strength (storm)"},{"min":22,"max":27,"name":"Defender"},{"min":28,"max":33,"name":"Efreeti Chain"},{"min":34,"max":39,"name":"Enspelled Armor (level 6, 7, or 8 spell)"},{"min":40,"max":45,"name":"Enspelled Weapon (level 6, 7, or 8 spell)"},{"min":46,"max":51,"name":"Hammer of Thunderbolts"},{"min":52,"max":56,"name":"Holy Avenger"},{"min":57,"max":62,"name":"Horn of Valhalla (iron)"},{"min":63,"max":68,"name":"Luck Blade"},{"min":69,"max":72,"name":"Moonblade"},{"min":73,"max":78,"name":"Plate Armor of Etherealness"},{"min":79,"max":87,"name":"Potion of Giant Strength (storm)"},{"min":88,"max":90,"name":"Rod of Lordly Might"},{"min":91,"max":95,"name":"Sword of Answering"},{"min":96,"max":100,"name":"Vorpal Sword"}]},"implements":{"common":[{"min":1,"max":2,"name":"Bead of Nourishment"},{"min":3,"max":4,"name":"Bead of Refreshment"},{"min":5,"max":6,"name":"Boots of False Tracks"},{"min":7,"max":8,"name":"Candle of the Deep"},{"min":9,"max":10,"name":"Charlatan’s Die"},{"min":11,"max":13,"name":"Cloak of Many Fashions"},{"min":14,"max":15,"name":"Clockwork Amulet"},{"min":16,"max":17,"name":"Ear Horn of Hearing"},{"min":18,"max":19,"name":"Ersatz Eye"},{"min":20,"max":21,"name":"Heward’s Handy Spice Pouch"},{"min":22,"max":23,"name":"Horn of Silent Alarm"},{"min":24,"max":25,"name":"Instrument of Illusions"},{"min":26,"max":27,"name":"Instrument of Scribing"},{"min":28,"max":29,"name":"Lock of Trickery"},{"min":30,"max":32,"name":"Moon-Touched Sword"},{"min":33,"max":34,"name":"Mystery Key"},{"min":35,"max":36,"name":"Orb of Direction"},{"min":37,"max":38,"name":"Orb of Time"},{"min":39,"max":40,"name":"Perfume of Bewitching"},{"min":41,"max":42,"name":"Pipe of Smoke Monsters"},{"min":43,"max":44,"name":"Pole of Angling"},{"min":45,"max":46,"name":"Pole of Collapsing"},{"min":47,"max":52,"name":"Potion of Climbing"},{"min":53,"max":58,"name":"Potion of Comprehension"},{"min":59,"max":74,"name":"Potion of Healing"},{"min":75,"max":76,"name":"Prosthetic Limb"},{"min":77,"max":78,"name":"Rope of Mending"},{"min":79,"max":80,"name":"Staff of Birdcalls"},{"min":81,"max":82,"name":"Sylvan Talon"},{"min":83,"max":84,"name":"Talking Doll"},{"min":85,"max":86,"name":"Tankard of Sobriety"},{"min":87,"max":90,"name":"Veteran’s Cane"},{"min":91,"max":93,"name":"Walloping Ammunition"},{"min":94,"max":96,"name":"Wand of Conducting"},{"min":97,"max":100,"name":"Wand of Pyrotechnics"}],"uncommon":[{"min":1,"max":2,"name":"Alchemy Jug"},{"min":3,"max":6,"name":"Ammunition, +1"},{"min":7,"max":10,"name":"Bag of Holding"},{"min":11,"max":12,"name":"Boots of Elvenkind"},{"min":13,"max":14,"name":"Boots of Striding and Springing"},{"min":15,"max":16,"name":"Boots of the Winterlands"},{"min":17,"max":18,"name":"Broom of Flying"},{"min":19,"max":20,"name":"Cap of Water Breathing"},{"min":21,"max":22,"name":"Cloak of Elvenkind"},{"min":23,"max":24,"name":"Cloak of Protection"},{"min":25,"max":26,"name":"Cloak of the Manta Ray"},{"min":27,"max":27,"name":"Decanter of Endless Water"},{"min":28,"max":30,"name":"Driftglobe"},{"min":31,"max":32,"name":"Dust of Disappearance"},{"min":33,"max":34,"name":"Dust of Dryness"},{"min":35,"max":36,"name":"Dust of Sneezing and Choking"},{"min":37,"max":38,"name":"Enspelled Weapon (cantrip or level 1 spell)"},{"min":39,"max":40,"name":"Eyes of Minute Seeing"},{"min":41,"max":42,"name":"Eyes of the Eagle"},{"min":43,"max":44,"name":"Gloves of Missile Snaring"},{"min":45,"max":46,"name":"Gloves of Swimming and Climbing"},{"min":47,"max":48,"name":"Gloves of Thievery"},{"min":49,"max":50,"name":"Goggles of Night"},{"min":51,"max":51,"name":"Hag Eye"},{"min":52,"max":54,"name":"Helm of Comprehending Languages"},{"min":55,"max":55,"name":"Immovable Rod"},{"min":56,"max":57,"name":"Instrument of the Bards (Doss lute, Fochlucan bandore, or Mac-Fuirmidh cittern)"},{"min":58,"max":59,"name":"Lantern of Revealing"},{"min":60,"max":61,"name":"Nature’s Mantle"},{"min":62,"max":63,"name":"Oil of Slipperiness"},{"min":64,"max":65,"name":"Pipes of Haunting"},{"min":66,"max":67,"name":"Pipes of the Sewers"},{"min":68,"max":71,"name":"Potion of Growth"},{"min":72,"max":80,"name":"Potion of Healing (greater)"},{"min":81,"max":84,"name":"Potion of Water Breathing"},{"min":85,"max":86,"name":"Quaal’s Feather Token (anchor, fan, or tree)"},{"min":87,"max":88,"name":"Ring of Jumping"},{"min":89,"max":90,"name":"Ring of Swimming"},{"min":91,"max":92,"name":"Ring of Warmth"},{"min":93,"max":94,"name":"Robe of Useful Items"},{"min":95,"max":96,"name":"Rope of Climbing"},{"min":97,"max":98,"name":"Stone of Good Luck"},{"min":99,"max":100,"name":"Wand of Secrets"}],"rare":[{"min":1,"max":4,"name":"Ammunition, +2"},{"min":5,"max":8,"name":"Bag of Beans"},{"min":9,"max":12,"name":"Belt of Dwarvenkind"},{"min":13,"max":16,"name":"Boots of Levitation"},{"min":17,"max":20,"name":"Boots of Speed"},{"min":21,"max":24,"name":"Chime of Opening"},{"min":25,"max":28,"name":"Dimensional Shackles"},{"min":29,"max":32,"name":"Enspelled Weapon (level 2 or 3 spell)"},{"min":33,"max":36,"name":"Folding Boat"},{"min":37,"max":40,"name":"Glamoured Studded Leather"},{"min":41,"max":44,"name":"Heward’s Handy Haversack"},{"min":45,"max":48,"name":"Horseshoes of Speed"},{"min":49,"max":52,"name":"Instrument of the Bards (Canaith mandolin or Cli lyre)"},{"min":53,"max":56,"name":"Ioun Stone (awareness)"},{"min":57,"max":60,"name":"Portable Hole"},{"min":61,"max":64,"name":"Potion of Diminution"},{"min":65,"max":68,"name":"Potion of Gaseous Form"},{"min":69,"max":76,"name":"Potion of Healing (superior)"},{"min":77,"max":80,"name":"Quaal’s Feather Token (bird, swan boat, or whip)"},{"min":81,"max":84,"name":"Ring of Evasion"},{"min":85,"max":88,"name":"Ring of Free Action"},{"min":89,"max":92,"name":"Rope of Entanglement"},{"min":93,"max":96,"name":"Staff of Healing"},{"min":97,"max":100,"name":"Wand of Enemy Detection"}],"very-rare":[{"min":1,"max":7,"name":"Ammunition, +3"},{"min":8,"max":14,"name":"Bag of Devouring"},{"min":15,"max":21,"name":"Carpet of Flying"},{"min":22,"max":28,"name":"Enspelled Weapon (level 4 or 5 spell)"},{"min":29,"max":35,"name":"Horseshoes of a Zephyr"},{"min":36,"max":42,"name":"Instrument of the Bards (Anstruth harp)"},{"min":43,"max":49,"name":"Ioun Stone (agility)"},{"min":50,"max":56,"name":"Lute of Thunderous Thumping"},{"min":57,"max":63,"name":"Manual of Quickness of Action"},{"min":64,"max":70,"name":"Nolzur’s Marvelous Pigments"},{"min":71,"max":77,"name":"Potion of Flying"},{"min":78,"max":86,"name":"Potion of Healing (supreme)"},{"min":87,"max":93,"name":"Potion of Speed"},{"min":94,"max":100,"name":"Tome of Leadership and Influence"}],"legendary":[{"min":1,"max":17,"name":"Enspelled Weapon (level 6, 7, or 8 spell)"},{"min":18,"max":34,"name":"Instrument of the Bards (Ollamh harp)"},{"min":35,"max":54,"name":"Sovereign Glue"},{"min":55,"max":70,"name":"Sphere of Annihilation"},{"min":71,"max":83,"name":"Talisman of the Sphere"},{"min":84,"max":100,"name":"Universal Solvent"}]},"relics":{"common":[{"min":1,"max":8,"name":"Ear Horn of Hearing"},{"min":9,"max":28,"name":"Potion of Healing"},{"min":29,"max":36,"name":"Pot of Awakening"},{"min":37,"max":44,"name":"Ruby of the War Mage"},{"min":45,"max":52,"name":"Shield of Expression"},{"min":53,"max":60,"name":"Smoldering Armor"},{"min":61,"max":80,"name":"Spell Scroll (cantrip or level 1 spell)"},{"min":81,"max":90,"name":"Staff of Adornment"},{"min":91,"max":100,"name":"Staff of Flowers"}],"uncommon":[{"min":1,"max":5,"name":"Enspelled Staff (cantrip or level 1 spell)"},{"min":6,"max":10,"name":"Keoghtom’s Ointment"},{"min":11,"max":15,"name":"Mariner’s Armor"},{"min":16,"max":20,"name":"Nature’s Mantle"},{"min":21,"max":25,"name":"Pearl of Power"},{"min":26,"max":30,"name":"Periapt of Health"},{"min":31,"max":35,"name":"Periapt of Wound Closure"},{"min":36,"max":40,"name":"Potion of Animal Friendship"},{"min":41,"max":55,"name":"Potion of Healing (greater)"},{"min":56,"max":60,"name":"Potion of Resistance"},{"min":61,"max":65,"name":"Ring of Water Walking"},{"min":66,"max":70,"name":"Sending Stones"},{"min":71,"max":80,"name":"Spell Scroll (level 2 or level 3 spell)"},{"min":81,"max":85,"name":"Staff of the Adder"},{"min":86,"max":90,"name":"Staff of the Python"},{"min":91,"max":95,"name":"Wand of Magic Detection"},{"min":96,"max":100,"name":"Wand of the War Mage, +1"}],"rare":[{"min":1,"max":3,"name":"Amulet of Health"},{"min":4,"max":7,"name":"Armor, +1"},{"min":8,"max":9,"name":"Bowl of Commanding Water Elementals"},{"min":10,"max":11,"name":"Brazier of Commanding Fire Elementals"},{"min":12,"max":13,"name":"Censer of Controlling Air Elementals"},{"min":14,"max":16,"name":"Elixir of Health"},{"min":17,"max":19,"name":"Enspelled Staff (level 2 or 3 spell)"},{"min":20,"max":22,"name":"Horn of Blasting"},{"min":23,"max":25,"name":"Horn of Valhalla (brass or silver)"},{"min":26,"max":28,"name":"Ioun Stone (reserve or sustenance)"},{"min":29,"max":31,"name":"Mace of Disruption"},{"min":32,"max":34,"name":"Mace of Smiting"},{"min":35,"max":37,"name":"Mace of Terror"},{"min":38,"max":40,"name":"Necklace of Prayer Beads"},{"min":41,"max":43,"name":"Periapt of Proof against Poison"},{"min":44,"max":51,"name":"Potion of Healing (superior)"},{"min":52,"max":54,"name":"Ring of Animal Influence"},{"min":55,"max":58,"name":"Ring of Resistance"},{"min":59,"max":61,"name":"Ring of Spell Storing"},{"min":62,"max":65,"name":"Scroll of Protection"},{"min":66,"max":73,"name":"Spell Scroll (level 4 or level 5 spell)"},{"min":74,"max":76,"name":"Staff of Charming"},{"min":77,"max":79,"name":"Staff of Healing"},{"min":80,"max":82,"name":"Staff of Swarming Insects"},{"min":83,"max":85,"name":"Staff of the Woodlands"},{"min":86,"max":88,"name":"Staff of Withering"},{"min":89,"max":90,"name":"Stone of Controlling Earth Elementals"},{"min":91,"max":93,"name":"Tentacle Rod"},{"min":94,"max":96,"name":"Wand of Paralysis"},{"min":97,"max":100,"name":"Wand of the War Mage, +2"}],"very-rare":[{"min":1,"max":5,"name":"Armor, +2"},{"min":6,"max":10,"name":"Candle of Invocation"},{"min":11,"max":15,"name":"Cauldron of Rebirth"},{"min":16,"max":20,"name":"Enspelled Staff (level 4 or 5 spell)"},{"min":21,"max":25,"name":"Horn of Valhalla (bronze)"},{"min":26,"max":30,"name":"Ioun Stone (insight)"},{"min":31,"max":35,"name":"Manual of Bodily Health"},{"min":36,"max":43,"name":"Potion of Healing (supreme)"},{"min":44,"max":50,"name":"Potion of Vitality"},{"min":51,"max":55,"name":"Rod of Alertness"},{"min":56,"max":65,"name":"Spell Scroll (level 6, level 7, or level 8 spell)"},{"min":66,"max":70,"name":"Spirit Board"},{"min":71,"max":75,"name":"Staff of Fire"},{"min":76,"max":80,"name":"Staff of Frost"},{"min":81,"max":85,"name":"Staff of Striking"},{"min":86,"max":90,"name":"Staff of Thunder and Lightning"},{"min":91,"max":95,"name":"Tome of Understanding"},{"min":96,"max":100,"name":"Wand of the War Mage, +3"}],"legendary":[{"min":1,"max":8,"name":"Armor of Invulnerability"},{"min":9,"max":18,"name":"Armor, +3"},{"min":19,"max":27,"name":"Enspelled Staff (level 6, 7, or 8 spell)"},{"min":28,"max":36,"name":"Holy Avenger"},{"min":37,"max":45,"name":"Horn of Valhalla (iron)"},{"min":46,"max":54,"name":"Rod of Resurrection"},{"min":55,"max":63,"name":"Scarab of Protection"},{"min":64,"max":72,"name":"Scroll of Titan Summoning"},{"min":73,"max":80,"name":"Spell Scroll (level 9 spell)"},{"min":81,"max":90,"name":"Talisman of Pure Good"},{"min":91,"max":100,"name":"Talisman of Ultimate Evil"}]}}};
+
+const $ = id => document.getElementById(id);
+const RARITY_LABEL = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', 'very-rare': 'Very Rare', legendary: 'Legendary' };
+const THEME_LABEL = { arcana: 'Arcana', armaments: 'Armaments', implements: 'Implements', relics: 'Relics', any: 'Any' };
+const VALUABLE_LABEL = { coins: 'coins', gemstones: 'gemstones', 'trade-bars': 'trade bars', 'trade-goods': 'trade goods', 'art-objects': 'art objects' };
+let mode = 'hoard';
+let last = null;
+
+// ---------- dice ----------
+const die = s => 1 + Math.floor(Math.random() * s);
+function roll(expr) {               // "2d4", "1d4-1", "8d10"
+  const m = expr.match(/^(\d+)d(\d+)([+-]\d+)?$/);
+  let total = 0; const dice = [];
+  for (let i = 0; i < +m[1]; i++) { const r = die(+m[2]); dice.push(r); total += r; }
+  total += m[3] ? +m[3] : 0;
+  return { total: Math.max(0, total), dice };
+}
+const fmt = n => n.toLocaleString('en-US');
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, isNaN(v) ? lo : v));
+const band = (rows, cr) => rows.find(r => cr >= r.cr[0] && cr <= r.cr[1]);
+
+// ---------- magic items ----------
+function rollRarity(level) {
+  const col = DATA.tables.rarity.levels.findIndex(([lo, hi]) => level >= lo && level <= hi);
+  const r = die(100);
+  const row = DATA.tables.rarity.rows.find(x => x.max[col] !== null && r <= x.max[col]);
+  return { rarity: row.rarity, roll: r };
+}
+function rollItem(theme, level, fixedRarity) {
+  let t = theme, themeRoll = null;
+  if (t === 'any') { themeRoll = die(4); t = ['arcana', 'armaments', 'implements', 'relics'][themeRoll - 1]; }
+  const rar = fixedRarity && fixedRarity !== 'roll' ? { rarity: fixedRarity, roll: null } : rollRarity(level);
+  const r = die(100);
+  const entry = DATA.themes[t][rar.rarity].find(e => r >= e.min && r <= e.max);
+  return { name: entry.name, theme: t, themeRoll, rarity: rar.rarity, rarityRoll: rar.roll, itemRoll: r,
+           value: DATA.tables.itemValues[rar.rarity] };
+}
+
+// ---------- treasure ----------
+function coins(row, useAvg) {
+  if (useAvg) return { amount: row.avg, unit: row.unit, rolled: null };
+  const r = roll(row.dice);
+  return { amount: r.total * row.mult, unit: row.unit, rolled: `${row.dice} [${r.dice.join(', ')}] × ${fmt(row.mult)}` };
+}
+const gpValue = c => c.unit === 'pp' ? c.amount * 10 : c.amount;
+
+function generate() {
+  const cr = clamp(parseFloat($('cr').value), 0, 30);
+  const level = clamp(parseInt($('level').value), 1, 20);
+  const theme = $('theme').value;
+  const useAvg = $('avg').checked;
+  const out = { mode, cr, level, theme, money: [], items: [], notes: [] };
+
+  if (mode === 'individual') {
+    const count = clamp(parseInt($('count').value), 1, 100);
+    const row = band(DATA.tables.individual, cr);
+    const c = coins(row, useAvg);
+    if (count > 1) { c.rolled = (c.rolled || `average ${fmt(row.avg)}`) + ` × ${count} creatures`; c.amount *= count; }
+    out.money.push({ label: 'Coins', ...c });
+    out.count = count;
+  }
+
+  if (mode === 'hoard') {
+    const row = band(DATA.tables.hoard, cr);
+    const passes = $('hoarder').checked ? 2 : 1;
+    const kinds = DATA.tables.themes[theme].valuables;
+    for (let p = 0; p < passes; p++) {
+      const c = coins(row, useAvg);
+      const label = theme === 'any' ? 'Coins and valuables' : kinds.map(k => VALUABLE_LABEL[k]).join(' or ');
+      out.money.push({ label: label.charAt(0).toUpperCase() + label.slice(1), ...c });
+      const n = roll(row.items);
+      out.notes.push(`Magic items: ${row.items} [${n.dice.join(', ')}] = ${n.total}`);
+      for (let i = 0; i < n.total; i++) out.items.push(rollItem(theme, level));
+    }
+    out.hoarder = passes === 2;
+  }
+
+  if (mode === 'items') {
+    const n = clamp(parseInt($('itemCount').value), 1, 20);
+    for (let i = 0; i < n; i++) out.items.push(rollItem(theme, level, $('rarity').value));
+  }
+  last = out;
+  render();
+}
+
+function rerollItem(i) {
+  const old = last.items[i];
+  const fixed = last.mode === 'items' && $('rarity').value !== 'roll' ? old.rarity : null;
+  last.items[i] = rollItem(last.theme, last.level, fixed);
+  render();
+}
+
+// ---------- output ----------
+function totalGp(o) { return o.money.reduce((s, c) => s + gpValue(c), 0) + o.items.reduce((s, it) => s + it.value, 0); }
+function title(o) {
+  if (o.mode === 'individual') return `Individual Treasure, CR ${o.cr}` + (o.count > 1 ? ` (${o.count} creatures)` : '');
+  if (o.mode === 'hoard') return `${o.hoarder ? 'Hoarder ' : ''}Treasure Hoard, CR ${o.cr}`;
+  return `Magic Items, Level ${o.level}`;
+}
+function render() {
+  const o = last, el = $('result');
+  let h = `<div class="res-head"><h2 class="res-title">${title(o)}</h2>
+    <div class="total">Total value: <strong>${fmt(totalGp(o))} GP</strong></div></div>`;
+  if (o.mode !== 'individual') h += `<p class="roll">Theme: ${THEME_LABEL[o.theme]} &middot; Party level ${o.level}</p>`;
+
+  if (o.money.length) {
+    h += `<h3>Monetary Treasure</h3><table><tr><th>Type</th><th class="num">Amount</th><th>Roll</th></tr>`;
+    for (const c of o.money) h += `<tr><td>${c.label}</td><td class="num"><strong>${fmt(c.amount)} ${c.unit.toUpperCase()}</strong></td><td class="roll">${c.rolled || 'average'}</td></tr>`;
+    h += `</table>`;
+  }
+  if (o.mode !== 'individual') {
+    h += `<h3>Magic Items</h3>`;
+    if (!o.items.length) h += `<p class="empty">No magic items in this hoard.</p>`;
+    else {
+      h += `<table><tr><th>Item</th><th>Rarity</th><th>Theme</th><th class="num">Value</th><th></th></tr>`;
+      o.items.forEach((it, i) => {
+        const rolls = [it.themeRoll ? `d4 ${it.themeRoll}` : null, it.rarityRoll ? `rarity d100 ${it.rarityRoll}` : null, `item d100 ${it.itemRoll}`].filter(Boolean).join(' · ');
+        h += `<tr><td><strong>${it.name}</strong><br><span class="roll">${rolls}</span></td>
+          <td class="rar rar-${it.rarity}">${RARITY_LABEL[it.rarity]}</td><td>${THEME_LABEL[it.theme]}</td>
+          <td class="num">${fmt(it.value)} GP</td><td><button class="small" onclick="rerollItem(${i})">Reroll</button></td></tr>`;
+      });
+      h += `</table>`;
+    }
+    if (o.notes.length) h += `<p class="roll">${o.notes.join(' &middot; ')}</p>`;
+  }
+  if (o.mode === 'hoard') {
+    h += `<div class="gaps">Valuables are shown as a total for now. Named gemstones, art objects, trade goods and trade bars come once those DMG tables are added.</div>`;
+  }
+  h += `<div class="controls"><button class="small" id="copy">Copy for Obsidian</button></div>`;
+  el.innerHTML = h; el.classList.remove('hidden');
+  $('copy').onclick = copyMarkdown;
+}
+
+function copyMarkdown() {
+  const o = last;
+  let md = `**${title(o)}** (total ${fmt(totalGp(o))} GP)\n`;
+  for (const c of o.money) md += `- ${c.label}: ${fmt(c.amount)} ${c.unit.toUpperCase()}\n`;
+  for (const it of o.items) md += `- ${it.name} (${RARITY_LABEL[it.rarity]}, ${fmt(it.value)} GP)\n`;
+  if (o.mode !== 'individual' && !o.items.length) md += `- No magic items\n`;
+  navigator.clipboard.writeText(md).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy for Obsidian', 1500); });
+}
+
+// ---------- UI ----------
+const HINTS = {
+  hoard: 'Use the CR of the monster that owns the hoard, or the leader of a group. The book suggests about one hoard per session.',
+  individual: 'Pocket coins for one monster. For a group of similar creatures, the book rolls once and multiplies by the number of creatures.',
+  items: 'Rolls magic items directly. Rarity comes from the party level column of the Magic Item Rarities table unless you pick one.'
+};
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.mode === m));
+  document.querySelectorAll('[data-show]').forEach(e => e.classList.toggle('hidden', !e.dataset.show.split(' ').includes(m)));
+  $('hint').textContent = HINTS[m];
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => setMode(t.dataset.mode));
+$('go').onclick = generate;
+setMode('hoard');
+</script>
+</body>
+</html>
