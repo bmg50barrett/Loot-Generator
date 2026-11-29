@@ -162,7 +162,25 @@ let mode = 'hoard';
 let last = null;
 
 // ---------- dice ----------
-const die = s => 1 + Math.floor(Math.random() * s);
+// ---------- seeded randomness (so a roll can be replayed from its link) ----------
+const LINK_VERSION = '1';           // bump when tables or roll logic change, so old links can warn
+function hashStr(str) {             // string -> 32-bit seed (xmur3)
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909);
+  return (h ^= h >>> 16) >>> 0;
+}
+function mulberry32(a) {
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+let rnd = Math.random;
+function withStream(seed, key, fn) {   // run fn with dice drawn from the stream named seed:key
+  const prev = rnd; rnd = mulberry32(hashStr(seed + ':' + key));
+  try { return fn(); } finally { rnd = prev; }
+}
+const newSeed = () => Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
+const die = s => 1 + Math.floor(rnd() * s);
 function roll(expr) {               // "2d4", "1d4-1", "8d10"
   const m = expr.match(/^(\d+)d(\d+)([+-]\d+)?$/);
   let total = 0; const dice = [];
@@ -198,7 +216,7 @@ function coins(row, useAvg) {
   return { amount: r.total * row.mult, unit: row.unit, rolled: `${row.dice} [${r.dice.join(', ')}] × ${fmt(row.mult)}` };
 }
 const gpValue = c => c.unit === 'pp' ? c.amount * 10 : c.amount;
-const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const pick = arr => arr[Math.floor(rnd() * arr.length)];
 
 // ---------- valuables (house rule: the DMG gives only the total) ----------
 // Tiered items (gems, art): pick a tier that gives 2 to 12 pieces, roll each piece, then spend
@@ -239,10 +257,10 @@ function buyGoods(budget, depth = 0) {
 function splitHoard(budget, theme) {
   let kinds = [...DATA.tables.themes[theme].valuables];
   if (theme === 'any') {           // coins plus one or two other kinds
-    const others = kinds.filter(k => k !== 'coins').sort(() => Math.random() - .5);
+    const others = kinds.filter(k => k !== 'coins').map(k => [rnd(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     kinds = ['coins', ...others.slice(0, die(2))];
   }
-  const w = kinds.map(() => .5 + Math.random()), wsum = w.reduce((a, b) => a + b, 0);
+  const w = kinds.map(() => .5 + rnd()), wsum = w.reduce((a, b) => a + b, 0);
   const shares = w.map(x => Math.floor(budget * x / wsum / 10) * 10);
   shares[0] += budget - shares.reduce((a, b) => a + b, 0);
   let coinsGp = 0; const lines = [];
@@ -258,53 +276,92 @@ function splitHoard(budget, theme) {
   return { coinsGp, lines };
 }
 
-function generate() {
-  const cr = clamp(parseFloat($('cr').value), 0, 30);
-  const level = clamp(parseInt($('level').value), 1, 20);
-  const theme = $('theme').value;
-  const useAvg = $('avg').checked;
-  const out = { mode, cr, level, theme, money: [], items: [], notes: [], valuables: [] };
-
-  if (mode === 'individual') {
-    const count = clamp(parseInt($('count').value), 1, 100);
-    const row = band(DATA.tables.individual, cr);
-    const c = coins(row, useAvg);
-    if (count > 1) { c.rolled = (c.rolled || `average ${fmt(row.avg)}`) + ` × ${count} creatures`; c.amount *= count; }
-    out.money.push({ label: 'Coins', ...c });
-    out.count = count;
-  }
-
-  if (mode === 'hoard') {
-    const row = band(DATA.tables.hoard, cr);
-    const passes = $('hoarder').checked ? 2 : 1;
-    let budget = 0; const rolls = [];
-    for (let p = 0; p < passes; p++) {
+function readParams() {
+  return { m: mode, cr: clamp(parseFloat($('cr').value), 0, 30), lv: clamp(parseInt($('level').value), 1, 20),
+    th: $('theme').value, ct: clamp(parseInt($('count').value), 1, 100), n: clamp(parseInt($('itemCount').value), 1, 20),
+    rar: $('rarity').value, avg: $('avg').checked ? 1 : 0, hd: $('hoarder').checked ? 1 : 0, co: $('allCoins').checked ? 1 : 0 };
+}
+function applyParams(p) {
+  $('cr').value = p.cr; $('level').value = p.lv; $('theme').value = p.th; $('count').value = p.ct;
+  $('itemCount').value = p.n; $('rarity').value = p.rar;
+  $('avg').checked = !!p.avg; $('hoarder').checked = !!p.hd; $('allCoins').checked = !!p.co;
+  setMode(p.m);
+}
+function itemFor(o, i) {             // item i, using its own stream so rerolling one item changes nothing else
+  const k = o.rerolls[i] || 0;
+  const fixed = o.mode === 'items' ? o.p.rar : 'roll';
+  return withStream(o.seed, `item:${i}:${k}`, () => rollItem(o.theme, o.level, fixed));
+}
+function generate(p, seed, rerolls = []) {
+  const { cr, lv: level, th: theme } = p, useAvg = !!p.avg;
+  const out = { mode: p.m, cr, level, theme, p, seed, rerolls, money: [], items: [], notes: [], valuables: [] };
+  let itemCount = 0;
+  withStream(seed, 'main', () => {
+    if (p.m === 'individual') {
+      const row = band(DATA.tables.individual, cr);
       const c = coins(row, useAvg);
-      budget += c.amount; rolls.push(c.rolled || 'average');
-      const n = roll(row.items);
-      out.notes.push(`Magic items: ${row.items} [${n.dice.join(', ')}] = ${n.total}`);
-      for (let i = 0; i < n.total; i++) out.items.push(rollItem(theme, level));
+      if (p.ct > 1) { c.rolled = (c.rolled || `average ${fmt(row.avg)}`) + ` × ${p.ct} creatures`; c.amount *= p.ct; }
+      out.money.push({ label: 'Coins', ...c });
+      out.count = p.ct;
     }
-    out.hoarder = passes === 2;
-    out.budget = budget; out.budgetRoll = rolls.join(' + ');
-    const split = $('allCoins').checked ? { coinsGp: budget, lines: [] } : splitHoard(budget, theme);
-    if (split.coinsGp) out.money.push({ label: 'Coins', amount: split.coinsGp, unit: 'gp', rolled: null });
-    out.valuables = split.lines;
-  }
-
-  if (mode === 'items') {
-    const n = clamp(parseInt($('itemCount').value), 1, 20);
-    for (let i = 0; i < n; i++) out.items.push(rollItem(theme, level, $('rarity').value));
-  }
-  last = out;
-  render();
+    if (p.m === 'hoard') {
+      const row = band(DATA.tables.hoard, cr);
+      const passes = p.hd ? 2 : 1;
+      let budget = 0; const rolls = [];
+      for (let pass = 0; pass < passes; pass++) {
+        const c = coins(row, useAvg);
+        budget += c.amount; rolls.push(c.rolled || 'average');
+        const n = roll(row.items);
+        out.notes.push(`Magic items: ${row.items} [${n.dice.join(', ')}] = ${n.total}`);
+        itemCount += n.total;
+      }
+      out.hoarder = passes === 2;
+      out.budget = budget; out.budgetRoll = rolls.join(' + ');
+      const split = p.co ? { coinsGp: budget, lines: [] } : splitHoard(budget, theme);
+      if (split.coinsGp) out.money.push({ label: 'Coins', amount: split.coinsGp, unit: 'gp', rolled: null });
+      out.valuables = split.lines;
+    }
+    if (p.m === 'items') itemCount = p.n;
+  });
+  for (let i = 0; i < itemCount; i++) out.items.push(itemFor(out, i));
+  return out;
 }
 
+// ---------- roll links ----------
+function hashFor(o) {
+  const q = new URLSearchParams({ v: LINK_VERSION, s: o.seed, ...o.p });
+  const r = Array.from(o.rerolls, x => x || 0);        // fill gaps so positions survive
+  if (r.some(Boolean)) q.set('r', r.join('.'));
+  return '#' + q.toString();
+}
+let ownHash = '';
+function show(o, push) {
+  last = o; render();
+  const h = hashFor(o);
+  if (location.hash !== h) { ownHash = h; push ? history.pushState(null, '', h) : history.replaceState(null, '', h); }
+}
+function rollNew() { show(generate(readParams(), newSeed()), true); }
 function rerollItem(i) {
-  const old = last.items[i];
-  const fixed = last.mode === 'items' && $('rarity').value !== 'roll' ? old.rarity : null;
-  last.items[i] = rollItem(last.theme, last.level, fixed);
-  render();
+  last.rerolls[i] = (last.rerolls[i] || 0) + 1;
+  last.items[i] = itemFor(last, i);
+  show(last, false);
+}
+function loadFromHash() {
+  if (!location.hash || location.hash === ownHash) return false;
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!q.get('s') || !q.get('m')) return false;
+  const p = { m: q.get('m'), cr: +q.get('cr'), lv: +q.get('lv'), th: q.get('th'), ct: +q.get('ct'), n: +q.get('n'),
+    rar: q.get('rar'), avg: +q.get('avg'), hd: +q.get('hd'), co: +q.get('co') };
+  if (!['hoard', 'individual', 'items'].includes(p.m)) return false;
+  applyParams(p);
+  const rerolls = q.get('r') ? q.get('r').split('.').map(x => +x || 0) : [];
+  const o = generate(readParams(), q.get('s'), rerolls);
+  o.oldLink = q.get('v') !== LINK_VERSION;
+  ownHash = location.hash; last = o; render();
+  return true;
+}
+function copyLink() {
+  navigator.clipboard.writeText(location.href).then(() => { $('copyLink').textContent = 'Link copied'; setTimeout(() => $('copyLink').textContent = 'Copy roll link', 1500); });
 }
 
 // ---------- output ----------
@@ -352,14 +409,15 @@ function render() {
   if (o.mode === 'hoard') {
     h += `<div class="gaps">House rule: the DMG gives only a hoard's total value. This app spends it on the kinds of valuables the theme allows, with any small change left as coins.</div>`;
   }
-  h += `<div class="controls"><button class="small" id="copy">Copy for Obsidian</button></div>`;
+  if (o.oldLink) h += `<div class="gaps">This link was made with an older version of the app. The tables or roll rules have changed since, so this may not match the original roll.</div>`;
+  h += `<div class="controls"><button class="small" id="copy">Copy for Obsidian</button><button class="small" id="copyLink">Copy roll link</button><span class="roll">Roll ID: ${o.seed}</span></div>`;
   el.innerHTML = h; el.classList.remove('hidden');
-  $('copy').onclick = copyMarkdown;
+  $('copy').onclick = copyMarkdown; $('copyLink').onclick = copyLink;
 }
 
 function copyMarkdown() {
   const o = last;
-  let md = `**${title(o)}** (total ${fmt(totalGp(o))} GP)\n`;
+  let md = `**${title(o)}** (total ${fmt(totalGp(o))} GP) [roll ${o.seed}](${location.href})\n`;
   for (const c of o.money) md += `- ${c.label}: ${fmt(c.amount)} ${c.unit.toUpperCase()}\n`;
   for (const v of o.valuables) md += `- ${lineText(v)} (${fmt(lineGp(v))} GP)\n`;
   for (const it of o.items) md += `- ${ddbUrl(it.name) ? `[${it.name}](${ddbUrl(it.name)})` : it.name} (${RARITY_LABEL[it.rarity]}, ${fmt(it.value)} GP)\n`;
@@ -380,8 +438,11 @@ function setMode(m) {
   $('hint').textContent = HINTS[m];
 }
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => setMode(t.dataset.mode));
-$('go').onclick = generate;
+$('go').onclick = rollNew;
 setMode('hoard');
+loadFromHash();
+window.addEventListener('hashchange', loadFromHash);
+window.addEventListener('popstate', loadFromHash);
 </script>
 </body>
 </html>

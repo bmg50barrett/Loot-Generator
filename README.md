@@ -18,6 +18,10 @@ The DMG gives only a hoard's total value. The app spends it on the kinds of valu
 - Value that can't buy a whole piece is left as coins, so the itemized total always equals the rolled hoard value.
 - A "Coins only" option skips valuables entirely.
 
+## Roll links
+
+Every roll gets a short Roll ID, and the page address holds that ID plus your settings. Opening the link replays the exact roll, including any item rerolls. Use "Copy roll link" to grab it. Links include a version number; if the tables or roll rules change, an old link shows a warning that it may not match the original. A link copied from a local file only works on that computer; roll from the GitHub Pages copy to share one.
+
 ## Notes
 
 - Every magic item name links to its D&D Beyond page (2024 versions; all 393 table entries matched, none needed a 2014 fallback). Variants share their base item's page, e.g. "Ioun Stone (agility)" opens Ioun Stone.
