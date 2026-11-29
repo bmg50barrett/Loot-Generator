@@ -20,5 +20,7 @@ The DMG gives only a hoard's total value. The app spends it on the kinds of valu
 
 ## Notes
 
+- Every magic item name links to its D&D Beyond page (2024 versions; all 393 table entries matched, none needed a 2014 fallback). Variants share their base item's page, e.g. "Ioun Stone (agility)" opens Ioun Stone.
+
 - One source typo corrected: D&D Beyond lists "Potion of Storm Giant Strength (storm)"; it appears here as "Potion of Giant Strength (storm)" to match the other strength potions.
 - Contains DMG content. Private use only.
