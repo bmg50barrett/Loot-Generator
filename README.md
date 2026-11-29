@@ -4,13 +4,19 @@ A one-page random treasure roller for D&D 5.5e, using the 2024 Dungeon Master's 
 
 ## Modes
 
-- **Treasure Hoard:** coins and magic item count by monster CR, item rarity by party level, optional treasure theme (Arcana, Armaments, Implements, Relics). Options for average coins and a hoarder (roll twice).
+- **Treasure Hoard:** coins and magic item count by monster CR, item rarity by party level, optional treasure theme (Arcana, Armaments, Implements, Relics). Hoard value is broken into coins, gemstones, art objects, trade bars and trade goods. Options for average coins, a hoarder (roll twice) and coins only.
 - **Individual Treasure:** pocket coins by CR, multiplied by the number of creatures.
 - **Magic Items Only:** a set number of items by theme, with rolled or chosen rarity.
 
-## Known gaps
+## How hoard valuables are split (house rule)
 
-- Hoard valuables show as one total. Named gemstones, art objects, trade goods and trade bars still need their DMG tables.
+The DMG gives only a hoard's total value. The app spends it on the kinds of valuables the treasure theme allows:
+
+- **Arcana:** gemstones. **Relics:** art objects. **Armaments:** coins and trade bars. **Implements:** coins, trade bars and trade goods.
+- **Any:** coins plus one or two other kinds, chosen at random.
+- Gems and art are rolled piece by piece from the DMG tables and grouped by value tier. Livestock trade goods are capped at 20 head.
+- Value that can't buy a whole piece is left as coins, so the itemized total always equals the rolled hoard value.
+- A "Coins only" option skips valuables entirely.
 
 ## Notes
 
