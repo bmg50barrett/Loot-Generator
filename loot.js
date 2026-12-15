@@ -180,6 +180,7 @@ const crText = cr => ({ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' })[cr] || String(c
 function title(o) {
   if (o.mode === 'individual') return `Individual Treasure, CR ${crText(o.cr)}` + (o.count > 1 ? ` (${o.count} creatures)` : '');
   if (o.mode === 'hoard') return `${o.hoarder ? 'Hoarder ' : ''}Treasure Hoard, CR ${crText(o.cr)}`;
+  if (o.p && o.p.rar && o.p.rar !== 'roll') return `Magic Items, ${RARITY_LABEL[o.p.rar]}`;   // (a picked rarity: the level is not used)
   return `Magic Items, Level ${o.level}`;
 }
 function markdownLines(o) {          // one "- ..." line per coin pile, valuable and item

@@ -41,6 +41,11 @@
     background-position: right 16px center, right 11px center; background-size: 5px 5px; background-repeat: no-repeat;
   }
   select option { color: var(--ink); background: var(--paper); }
+  /* a setting another one has taken over (party level, once Magic items has a rarity picked): the house's locked look */
+  .locked input[type=number], .locked select {
+    color: var(--muted); background-color: var(--locked); border-color: color-mix(in srgb, var(--wine) 45%, var(--write-in)); cursor: not-allowed;
+  }
+  label.field.locked { color: var(--muted); cursor: not-allowed; }
   input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
   /* options: chips with the gold diamond, like Dungeon Drafter's */
@@ -248,7 +253,7 @@ function render() {
   const o = last, el = $('result');
   let h = `<div class="res-head"><h2 class="res-title">${title(o)}</h2>
     <div class="total">Total <strong>${fmt(totalGp(o))} GP</strong></div></div>`;
-  if (o.mode !== 'individual') h += `<p class="meta">Theme: ${THEME_LABEL[o.theme]} &middot; Party level ${o.level}</p>`;
+  if (o.mode !== 'individual') h += `<p class="meta">Theme: ${THEME_LABEL[o.theme]}${o.mode === 'items' && o.p.rar !== 'roll' ? '' : ` &middot; Party level ${o.level}`}</p>`;
 
   if (o.mode === 'hoard') {
     h += `<h3>Monetary treasure</h3><p class="roll">Hoard value ${fmt(o.budget)} GP: ${o.budgetRoll}</p><table><thead><tr><th>Type</th><th>Treasure</th><th class="num">Each</th><th class="num">Value</th></tr></thead><tbody>`;
@@ -307,7 +312,16 @@ function setMode(m) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.mode === m));
   document.querySelectorAll('[data-show]').forEach(e => e.classList.toggle('hidden', !e.dataset.show.split(' ').includes(m)));
   $('hint').textContent = HINTS[m];
+  lockLevel();
 }
+// In Magic items mode a picked rarity replaces the party level column, so the level does nothing: grey it out.
+function lockLevel() {
+  const locked = mode === 'items' && $('rarity').value !== 'roll';
+  $('level').disabled = locked;
+  $('level').closest('label').classList.toggle('locked', locked);
+  $('level').title = locked ? 'A rarity is picked, so the party level does not change this roll. Set Rarity to Roll by party level to use it.' : '';
+}
+$('rarity').addEventListener('change', lockLevel);
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => setMode(t.dataset.mode));
 $('go').onclick = rollNew;
 setMode('hoard');
