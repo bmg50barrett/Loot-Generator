@@ -4,152 +4,188 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loot Generator</title>
+<!-- the house style shared by Duckweed's D&D Tools: fonts in fonts/, both themes, the top bar (a copy of Dungeon-Maker's) -->
+<link rel="stylesheet" href="aeldara.css">
+<script src="aeldara.js"></script>
 <style>
-  :root {
-    --parch: #f4ead2;
-    --parch-dark: #e6d6ae;
-    --ink: #2b1d14;
-    --red: #7a1f12;
-    --gold: #b58a2e;
-    --green: #2f6b3a;
-    --muted: #6b5a48;
-  }
   * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: Georgia, "Times New Roman", serif;
-    color: var(--ink);
-    background: #3a2a1e radial-gradient(circle at 50% 0%, #5a4330 0%, #2a1d14 70%) fixed;
-    min-height: 100vh;
-    padding: 24px 12px 48px;
-  }
-  .page {
-    max-width: 860px; margin: 0 auto; background: var(--parch);
-    border: 3px solid var(--gold); border-radius: 6px;
-    box-shadow: 0 10px 40px rgba(0,0,0,.5); padding: 28px 32px 32px;
-  }
-  h1 {
-    font-variant: small-caps; color: var(--red); margin: 0 0 4px; font-size: 2rem;
-    border-bottom: 2px solid var(--gold); padding-bottom: 6px;
-  }
-  .byline { color: var(--muted); font-size: .9rem; margin: 0 0 20px; }
-  h2 { font-variant: small-caps; color: var(--red); margin: 0 0 10px; font-size: 1.35rem; }
-  h3 { font-variant: small-caps; color: var(--red); margin: 18px 0 6px; font-size: 1.1rem; }
-
-  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
-  .tab {
-    font-family: inherit; font-size: 1rem; font-variant: small-caps; cursor: pointer;
-    padding: 8px 16px; border: 2px solid var(--gold); border-radius: 6px;
-    background: #fffaf0; color: var(--ink);
-  }
-  .tab.active { background: var(--red); color: var(--parch); }
-
-  .card {
-    background: #fffaf0; border: 2px solid var(--gold); border-radius: 6px;
-    padding: 20px 22px; margin-bottom: 22px;
-  }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 16px; }
-  label.field { display: flex; flex-direction: column; gap: 4px; }
-  label.field span { font-size: .75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
-  label.check { display: flex; gap: 8px; align-items: center; font-size: .95rem; }
-  select, input[type=number] {
-    font-family: inherit; font-size: 1rem; padding: 8px 10px;
-    border: 1px solid var(--gold); border-radius: 4px; background: #fffaf0; color: var(--ink);
-  }
-  .checks { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; }
-  .hint { font-size: .85rem; color: var(--muted); margin: 10px 0 0; }
-
-  .controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
-  button.click {
-    font-family: inherit; font-size: 1.6rem; font-weight: bold; letter-spacing: 2px;
-    color: var(--parch); background: var(--red); border: 2px solid var(--gold); border-radius: 6px;
-    padding: 12px 32px; cursor: pointer; box-shadow: 0 4px 0 #4a120a;
-  }
-  button.click:active { transform: translateY(3px); box-shadow: 0 1px 0 #4a120a; }
-  button.small {
-    font-family: inherit; font-size: .85rem; cursor: pointer; padding: 4px 10px;
-    border: 1px solid var(--gold); border-radius: 4px; background: var(--parch); color: var(--ink);
-  }
-  button.small:hover { background: var(--parch-dark); }
-
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: var(--font-text); font-size: 17px; line-height: 1.4; color: var(--ink); background: var(--stock); -webkit-font-smoothing: antialiased; }
   .hidden { display: none !important; }
-  .res-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
-  .res-title { font-size: 1.8rem; font-variant: small-caps; color: var(--red); margin: 0; }
-  .total { font-size: 1.1rem; }
-  .total strong { color: var(--green); }
 
-  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-  th, td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--parch-dark); vertical-align: top; }
-  th { font-variant: small-caps; color: var(--red); }
+  /* two panes, like Dungeon Drafter: the settings on the left, the hoard in the double gold frame on the right */
+  .app { display: grid; grid-template-columns: 440px minmax(0, 1fr); min-height: calc(100vh - var(--suite-bar)); }
+  .settings { display: flex; flex-direction: column; gap: 20px; padding: 24px 28px; background: var(--paper); border-right: 1px solid var(--tint); }
+  .stage { padding: 24px 28px; background: var(--paper); }
+
+  h1 { margin: 0; padding-bottom: 8px; font-family: var(--font-display); font-weight: 400; font-size: 32px; line-height: 1.1; color: var(--heading); border-bottom: var(--stroke-chapter) solid var(--gold); }
+  .byline { margin: 6px 0 0; font-family: var(--font-fell); font-style: italic; font-size: 17px; color: var(--muted); }
+  h2 { margin: 0 0 12px; padding-bottom: 6px; font-family: var(--font-display); font-weight: 400; font-size: 24px; color: var(--heading); border-bottom: var(--stroke-section) solid var(--gold); }
+
+  /* the mode: a segmented choice, the one chosen filled */
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 14px; }
+  .tab { height: var(--tap); margin: 0; padding: 0 8px; font: inherit; font-size: 17px; color: var(--ink); background: transparent; border: 1px solid var(--write-in); cursor: pointer; }
+  .tab + .tab { border-left: 0; }
+  .tab:hover { background: var(--tint); }
+  .tab.active { color: var(--on-fill); background: var(--fill); border-color: var(--fill); font-weight: 600; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+  label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+  select, input[type=number] {
+    width: 100%; height: var(--tap); margin: 0; padding: 0 12px; font: inherit; font-weight: 400; color: var(--ink);
+    background: var(--field); border: 1px solid var(--write-in);
+  }
+  select {
+    appearance: none; -webkit-appearance: none; padding-right: 30px;
+    background-image: linear-gradient(135deg, transparent 50%, var(--heading) 50%), linear-gradient(225deg, transparent 50%, var(--heading) 50%);
+    background-position: right 16px center, right 11px center; background-size: 5px 5px; background-repeat: no-repeat;
+  }
+  select option { color: var(--ink); background: var(--paper); }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* options: chips with the gold diamond, like Dungeon Drafter's */
+  .options-label { margin: 0 0 6px; font-weight: 600; }
+  .checks { display: flex; flex-direction: column; gap: 8px; }
+  label.check { position: relative; display: block; cursor: pointer; }
+  label.check input { position: absolute; opacity: 0; pointer-events: none; }
+  label.check span { display: flex; align-items: center; gap: 10px; height: var(--tap); padding: 0 12px; color: var(--muted); border: 1px solid var(--write-in); }
+  label.check span::before { content: '\25C6'; font-size: 12px; color: var(--write-in); }
+  label.check:hover span { background: var(--tint); }
+  label.check input:checked + span { color: var(--heading); font-weight: 600; background: var(--tint2); border-color: var(--wine); }
+  label.check input:checked + span::before { color: var(--gold); }
+  label.check input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .hint { margin: 10px 0 0; font-family: var(--font-fell); font-style: italic; font-size: 16px; color: var(--muted); }
+
+  button.click { width: 100%; height: var(--tap); margin: 0; font-family: var(--font-display); font-size: 20px; color: var(--on-fill); background: var(--fill); border: 1px solid var(--fill); cursor: pointer; }
+  button.click:hover { color: var(--paper); background: var(--ink); border-color: var(--ink); }
+  button.small, button.outline {
+    height: var(--tap); margin: 0; padding: 0 14px; font: inherit; font-size: 16px; color: var(--ink); background: transparent; border: 1px solid var(--write-in); cursor: pointer; white-space: nowrap;
+  }
+  button.small:hover, button.outline:hover { background: var(--tint); }
+  button.outline { font-family: var(--font-display); font-size: 19px; color: var(--heading); border-color: var(--wine); }
+
+  footer { margin-top: auto; font-family: var(--font-fell); font-style: italic; font-size: 14px; color: var(--muted); }
+
+  /* the output: a ledger page in a double gold frame */
+  .frame { height: 100%; border: var(--stroke-frame-outer) solid var(--gold); padding: var(--space-frame-inset); }
+  .sheet { min-height: 100%; padding: 28px 36px; background: var(--sheet); border: var(--stroke-frame-inner) solid var(--gold); display: flex; flex-direction: column; gap: 6px; }
+  .empty-sheet { margin: auto; max-width: 420px; text-align: center; font-family: var(--font-fell); font-style: italic; color: var(--muted); }
+  .res-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; padding-bottom: 8px; border-bottom: var(--stroke-chapter) solid var(--gold); }
+  .res-title { margin: 0; padding: 0; border: 0; font-family: var(--font-display); font-weight: 400; font-size: 34px; line-height: 1.1; color: var(--heading); }
+  .total { font-family: var(--font-display); font-size: 24px; }
+  .total strong { font-weight: 400; color: var(--heading); }
+  .meta { margin: 0 0 8px; font-family: var(--font-fell); font-style: italic; color: var(--muted); }
+  h3 { margin: 18px 0 6px; padding-bottom: 4px; font-family: var(--font-display); font-weight: 400; font-size: 24px; color: var(--heading); border-bottom: var(--stroke-section) solid var(--gold); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { font-family: var(--font-display); font-weight: 400; font-size: 16px; color: var(--heading); border-bottom: 1px solid var(--write-in); }
+  tbody tr:nth-child(odd) td { background: var(--tint2); }
   td.num, th.num { text-align: right; white-space: nowrap; }
-  .roll { color: var(--muted); font-size: .85rem; white-space: nowrap; }
-  .rar { font-variant: small-caps; font-weight: bold; }
-  .rar-common { color: #5a5a5a; } .rar-uncommon { color: var(--green); } .rar-rare { color: #1f4f8a; }
-  .rar-very-rare { color: #6a2f8a; } .rar-legendary { color: #a5560f; }
-  .empty { color: var(--muted); font-style: italic; }
-  a.ddb { color: var(--ink); text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; }
-  a.ddb:hover { color: var(--red); }
-  .gaps { background: #efe8d8; border: 1px dashed var(--muted); border-radius: 4px; padding: 10px 14px; font-size: .9rem; margin-top: 14px; }
+  .roll { color: var(--muted); font-size: 15px; }
+  .rar { font-family: var(--font-display); white-space: nowrap; }
+  .empty { margin: 4px 0; font-family: var(--font-fell); font-style: italic; color: var(--muted); }
+  a.ddb { font-weight: 600; color: var(--heading); text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; }
+  a.ddb:hover { color: var(--ink); }
+  .gaps { margin-top: 14px; padding: 10px 14px; font-size: 16px; background: var(--tint2); border-top: var(--stroke-section) solid var(--gold); border-bottom: var(--stroke-section) solid var(--gold); }
+  .gaps b { font-family: var(--font-display); font-weight: 400; color: var(--heading); }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: auto; padding-top: 16px; border-top: var(--stroke-section) solid var(--gold); }
+  .controls .roll { margin-left: auto; }
 
-  footer { margin-top: 26px; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--parch-dark); padding-top: 10px; }
-  @media (max-width: 560px) { .page { padding: 18px 16px; } h1 { font-size: 1.5rem; } }
+  @media (max-width: 900px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .settings { border-right: 0; border-bottom: 1px solid var(--tint); }
+    .stage { padding: 16px; }
+    .sheet { padding: 20px 18px; }
+  }
+  @media print {
+    .settings { display: none; }
+    .app { display: block; }
+    .frame { border: 0; padding: 0; }
+    .controls { display: none; }
+  }
 </style>
 </head>
 <body>
-<div class="page">
-  <h1>Loot Generator</h1>
-  <p class="byline">Random treasure for 5.5e, using the 2024 Dungeon Master's Guide tables.</p>
-
-  <div class="tabs" role="tablist">
-    <button class="tab active" data-mode="hoard">Treasure Hoard</button>
-    <button class="tab" data-mode="individual">Individual Treasure</button>
-    <button class="tab" data-mode="items">Magic Items Only</button>
+<!-- the top bar, the same in all three tools (aeldara.css, aeldara.js) -->
+<header class="suite-bar">
+  <span class="suite-name">Duckweed's D&amp;D Tools</span>
+  <nav class="suite-nav" aria-label="The tools">
+    <a data-tool="drafter" href="https://bmg50barrett.github.io/Dungeon-Maker/">Dungeon Drafter</a>
+    <a data-tool="roller" href="https://bmg50barrett.github.io/duckweeds-encounter-roller/dist/">Encounter Roller</a>
+    <a data-tool="loot" href="https://bmg50barrett.github.io/Loot-Generator/" aria-current="page">Loot Generator</a>
+  </nav>
+  <div class="suite-theme" role="group" aria-label="Theme">
+    <button type="button" data-theme-choice="parchment" aria-pressed="true">Parchment</button>
+    <button type="button" data-theme-choice="dark" aria-pressed="false">Lamplight</button>
   </div>
+</header>
+<div class="app">
+  <aside class="settings">
+    <div>
+      <h1>Loot Generator</h1>
+      <p class="byline">Random treasure from the 2024 Dungeon Master's Guide tables</p>
+    </div>
 
-  <div class="card">
-    <div class="grid">
-      <label class="field" data-show="hoard individual"><span>Monster CR</span>
-        <input type="number" id="cr" min="0" max="30" value="3"></label>
-      <label class="field" data-show="individual"><span>Number of creatures</span>
-        <input type="number" id="count" min="1" max="100" value="1"></label>
-      <label class="field" data-show="hoard items"><span>Party level</span>
-        <input type="number" id="level" min="1" max="20" value="3"></label>
-      <label class="field" data-show="hoard items"><span>Treasure theme</span>
-        <select id="theme">
-          <option value="any">Any (1d4 per item)</option>
-          <option value="arcana">Arcana</option>
-          <option value="armaments">Armaments</option>
-          <option value="implements">Implements</option>
-          <option value="relics">Relics</option>
-        </select></label>
-      <label class="field" data-show="hoard individual"><span>Treasure multiplier</span>
-        <input type="number" id="mult" min="0.1" max="10" step="0.1" value="1"></label>
-      <label class="field" data-show="items"><span>Number of items</span>
-        <input type="number" id="itemCount" min="1" max="20" value="1"></label>
-      <label class="field" data-show="items"><span>Rarity</span>
-        <select id="rarity">
-          <option value="roll">Roll by party level</option>
-          <option value="common">Common</option>
-          <option value="uncommon">Uncommon</option>
-          <option value="rare">Rare</option>
-          <option value="very-rare">Very Rare</option>
-          <option value="legendary">Legendary</option>
-        </select></label>
-    </div>
-    <div class="checks">
-      <label class="check" data-show="hoard individual"><input type="checkbox" id="avg"> Use average coins</label>
-      <label class="check" data-show="hoard"><input type="checkbox" id="hoarder"> Hoarder (roll twice, e.g. a dragon)</label>
-      <label class="check" data-show="hoard"><input type="checkbox" id="allCoins"> Coins only (no gems, art or goods)</label>
-    </div>
+    <section>
+      <h2>Treasure</h2>
+      <div class="tabs" role="group" aria-label="Kind of treasure">
+        <button type="button" class="tab active" data-mode="hoard">Hoard</button>
+        <button type="button" class="tab" data-mode="individual">Individual</button>
+        <button type="button" class="tab" data-mode="items">Magic items</button>
+      </div>
+      <div class="grid">
+        <label class="field" data-show="hoard individual">Monster CR
+          <input type="number" id="cr" min="0" max="30" value="3"></label>
+        <label class="field" data-show="individual">Number of creatures
+          <input type="number" id="count" min="1" max="100" value="1"></label>
+        <label class="field" data-show="hoard items">Party level
+          <input type="number" id="level" min="1" max="20" value="3"></label>
+        <label class="field" data-show="hoard items">Theme
+          <select id="theme">
+            <option value="any">Any (1d4 per item)</option>
+            <option value="arcana">Arcana</option>
+            <option value="armaments">Armaments</option>
+            <option value="implements">Implements</option>
+            <option value="relics">Relics</option>
+          </select></label>
+        <label class="field" data-show="hoard individual">Multiplier
+          <input type="number" id="mult" min="0.1" max="10" step="0.1" value="1"></label>
+        <label class="field" data-show="items">Number of items
+          <input type="number" id="itemCount" min="1" max="20" value="1"></label>
+        <label class="field" data-show="items">Rarity
+          <select id="rarity">
+            <option value="roll">Roll by party level</option>
+            <option value="common">Common</option>
+            <option value="uncommon">Uncommon</option>
+            <option value="rare">Rare</option>
+            <option value="very-rare">Very Rare</option>
+            <option value="legendary">Legendary</option>
+          </select></label>
+      </div>
+    </section>
+
+    <section data-show="hoard individual">
+      <p class="options-label">Options</p>
+      <div class="checks">
+        <label class="check" data-show="hoard individual"><input type="checkbox" id="avg"><span>Use average coins</span></label>
+        <label class="check" data-show="hoard"><input type="checkbox" id="hoarder"><span>Hoarder (roll twice, e.g. a dragon)</span></label>
+        <label class="check" data-show="hoard"><input type="checkbox" id="allCoins"><span>Coins only (no gems, art or goods)</span></label>
+      </div>
+    </section>
     <p class="hint" id="hint"></p>
-    <div class="controls">
-      <button class="click" id="go">Roll Loot</button>
+
+    <button type="button" class="click" id="go">Roll Loot</button>
+
+    <footer>Tables from the Dungeon Master's Guide (2024): Random Individual Treasure, Random Treasure Hoard, Magic Item Rarities, Random Magic Items by theme, Trade Bars, Trade Goods, Gemstones and Art Objects. Item values by rarity from SRD 5.2.1. Item links go to D&amp;D Beyond.</footer>
+  </aside>
+
+  <main class="stage">
+    <div class="frame">
+      <div class="sheet" id="result" aria-live="polite">
+        <p class="empty-sheet">Set the treasure on the left and roll. The hoard appears here, ready to copy into your notes.</p>
+      </div>
     </div>
-  </div>
-
-  <div id="result" class="card hidden" aria-live="polite"></div>
-
-  <footer>Tables: Dungeon Master's Guide (2024), Random Individual Treasure, Random Treasure Hoard, Magic Item Rarities, and Random Magic Items by theme, Trade Bars, Trade Goods, Gemstones and Art Objects. Item values by rarity from SRD 5.2.1. Item links go to D&amp;D Beyond.</footer>
+  </main>
 </div>
 
 <script src="loot.js"></script>
@@ -211,42 +247,42 @@ function copyLink() {
 function render() {
   const o = last, el = $('result');
   let h = `<div class="res-head"><h2 class="res-title">${title(o)}</h2>
-    <div class="total">Total value: <strong>${fmt(totalGp(o))} GP</strong></div></div>`;
-  if (o.mode !== 'individual') h += `<p class="roll">Theme: ${THEME_LABEL[o.theme]} &middot; Party level ${o.level}</p>`;
+    <div class="total">Total <strong>${fmt(totalGp(o))} GP</strong></div></div>`;
+  if (o.mode !== 'individual') h += `<p class="meta">Theme: ${THEME_LABEL[o.theme]} &middot; Party level ${o.level}</p>`;
 
   if (o.mode === 'hoard') {
-    h += `<h3>Monetary Treasure</h3><p class="roll">Hoard value ${fmt(o.budget)} GP: ${o.budgetRoll}</p><table><tr><th>Type</th><th>Treasure</th><th class="num">Each</th><th class="num">Value</th></tr>`;
+    h += `<h3>Monetary treasure</h3><p class="roll">Hoard value ${fmt(o.budget)} GP: ${o.budgetRoll}</p><table><thead><tr><th>Type</th><th>Treasure</th><th class="num">Each</th><th class="num">Value</th></tr></thead><tbody>`;
     for (const c of o.money) h += `<tr><td>Coins</td><td><strong>${fmt(c.amount)} GP</strong></td><td></td><td class="num">${fmt(c.amount)} GP</td></tr>`;
     for (const v of o.valuables) h += `<tr><td>${v.kind}${v.count ? ` (${v.count})` : ''}</td><td><strong>${v.count ? v.name : lineText(v)}</strong></td><td class="num">${fmt(v.each)} GP</td><td class="num">${fmt(lineGp(v))} GP</td></tr>`;
-    h += `</table>`;
+    h += `</tbody></table>`;
   } else if (o.money.length) {
-    h += `<h3>Monetary Treasure</h3><table><tr><th>Type</th><th class="num">Amount</th><th>Roll</th></tr>`;
+    h += `<h3>Monetary treasure</h3><table><thead><tr><th>Type</th><th class="num">Amount</th><th>Roll</th></tr></thead><tbody>`;
     for (const c of o.money) h += `<tr><td>${c.label}</td><td class="num"><strong>${fmt(c.amount)} ${c.unit.toUpperCase()}</strong></td><td class="roll">${c.rolled || 'average'}</td></tr>`;
-    h += `</table>`;
+    h += `</tbody></table>`;
   }
   if (o.mode !== 'individual') {
-    h += `<h3>Magic Items</h3>`;
+    h += `<h3>Magic items</h3>`;
     if (!o.items.length) h += `<p class="empty">No magic items in this hoard.</p>`;
     else {
-      h += `<table><tr><th>Item</th><th>Rarity</th><th>Theme</th><th class="num">Value</th><th></th></tr>`;
+      h += `<table><thead><tr><th>Item</th><th>Rarity</th><th>Theme</th><th class="num">Value</th><th></th></tr></thead><tbody>`;
       o.items.forEach((it, i) => {
         const rolls = [it.themeRoll ? `d4 ${it.themeRoll}` : null, it.rarityRoll ? `rarity d100 ${it.rarityRoll}` : null, `item d100 ${it.itemRoll}`].filter(Boolean).join(' · ');
         const url = ddbUrl(it.name);
         const nm = url ? `<a class="ddb" href="${url}" target="_blank" rel="noopener">${it.name}</a>` : `${it.name} <span class="roll">(no D&amp;D Beyond page)</span>`;
         h += `<tr><td><strong>${nm}</strong><br><span class="roll">${rolls}</span></td>
-          <td class="rar rar-${it.rarity}">${RARITY_LABEL[it.rarity]}</td><td>${THEME_LABEL[it.theme]}</td>
+          <td class="rar">${RARITY_LABEL[it.rarity]}</td><td>${THEME_LABEL[it.theme]}</td>
           <td class="num">${fmt(it.value)} GP</td><td><button class="small" onclick="rerollItem(${i})">Reroll</button></td></tr>`;
       });
-      h += `</table>`;
+      h += `</tbody></table>`;
     }
     if (o.notes.length) h += `<p class="roll">${o.notes.join(' &middot; ')}</p>`;
   }
   if (o.mode === 'hoard') {
-    h += `<div class="gaps">House rule: the DMG gives only a hoard's total value. This app spends it on the kinds of valuables the theme allows, with any small change left as coins.</div>`;
+    h += `<div class="gaps"><b>House rule.</b> The DMG gives only a hoard's total value. This app spends it on the kinds of valuables the theme allows, with any small change left as coins.</div>`;
   }
   if (o.oldLink) h += `<div class="gaps">This link was made with an older version of the app. The tables or roll rules have changed since, so this may not match the original roll.</div>`;
-  h += `<div class="controls"><button class="small" id="copy">Copy for Obsidian</button><button class="small" id="copyLink">Copy roll link</button><span class="roll">Roll ID: ${o.seed}</span></div>`;
-  el.innerHTML = h; el.classList.remove('hidden');
+  h += `<div class="controls"><button class="outline" id="copy">Copy for Obsidian</button><button class="outline" id="copyLink">Copy roll link</button><span class="roll">Roll ${o.seed}</span></div>`;
+  el.innerHTML = h;
   $('copy').onclick = copyMarkdown; $('copyLink').onclick = copyLink;
 }
 

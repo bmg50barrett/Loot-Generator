@@ -2,6 +2,8 @@
 
 A one-page random treasure roller for D&D 5.5e, using the 2024 Dungeon Master's Guide tables. Open `index.html` in a browser. The tables and roll rules are in `loot.js`, which the page loads; keep the two files side by side.
 
+The page is in the house style of Duckweed's D&D Tools, shared with [Dungeon Drafter](https://github.com/bmg50barrett/Dungeon-Maker) and the [Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller): settings on the left, the treasure on the right in a double gold frame, a top bar that links the three tools, and two themes, Parchment and Lamplight (remembered across the three tools). `aeldara.css`, `aeldara.js` and `fonts/` are copies of Dungeon-Maker's originals; change them there and copy them here.
+
 ## Modes
 
 - **Treasure Hoard:** coins and magic item count by monster CR, item rarity by party level, optional treasure theme (Arcana, Armaments, Implements, Relics). Hoard value is broken into coins, gemstones, art objects, trade bars and trade goods. Options for average coins, a hoarder (roll twice), coins only and a treasure multiplier.
@@ -63,7 +65,7 @@ It also takes a plain `{ levels, monsters: [{ name, cr, count, type }] }`. The r
   rolling loot never changes the encounter. Pass `seed` for a fresh roll.
 - `multiplier` scales the treasure (for lower or higher magic games). Returns `null` when there are no creatures.
 
-Tests: `node tests/loot.test.js` replays 1,320 rolls the page made before `loot.js` existed, so old roll links keep
+Tests: `node tests/style.test.js` checks the house-style copies match Dungeon-Maker's (with a Dungeon-Maker folder beside this one) and the page uses them. `node tests/loot.test.js` replays 1,320 rolls the page made before `loot.js` existed, so old roll links keep
 matching. If a change to the tables or roll rules is meant to change rolls, bump `LINK_VERSION` in `loot.js` and
 regenerate `tests/pinned-rolls.json`.
 
