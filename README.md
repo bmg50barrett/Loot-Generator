@@ -1,6 +1,6 @@
 # Loot Generator
 
-A one-page random treasure roller for D&D 5.5e, using the 2024 Dungeon Master's Guide tables. Open `index.html` in a browser; everything, including the data, is in that one file.
+A one-page random treasure roller for D&D 5.5e, using the 2024 Dungeon Master's Guide tables. Open `index.html` in a browser. The tables and roll rules are in `loot.js`, which the page loads; keep the two files side by side.
 
 ## Modes
 
@@ -21,6 +21,26 @@ The DMG gives only a hoard's total value. The app spends it on the kinds of valu
 ## Roll links
 
 Every roll gets a short Roll ID, and the page address holds that ID plus your settings. Opening the link replays the exact roll, including any item rerolls. Use "Copy roll link" to grab it. Links include a version number; if the tables or roll rules change, an old link shows a warning that it may not match the original. A link copied from a local file only works on that computer; roll from the GitHub Pages copy to share one.
+
+## Headless use
+
+`loot.js` works without the page, for other tools such as the encounter roller and Dungeon-Maker. In a browser,
+`<script src="loot.js"></script>` gives `window.Loot`; in Node, `const Loot = require("./loot.js")`.
+
+```js
+const o = Loot.roll({ mode: "hoard", cr: 5, levels: [3, 3, 4, 5], theme: "arcana", seed: "482910337:loot" });
+o.total; o.items; o.valuables; o.money; o.title; o.link;   // o.link is the page's #... that replays this roll
+Loot.rerollItem(o, 0);                                      // reroll one item, nothing else changes
+```
+
+Options (all optional): `mode` (hoard, individual, items), `cr` (number or text like "1/2"), `level`, or `levels` (a
+list of PC levels, as the encounter roller takes them; the party level is their average, rounded down), `theme` (any,
+arcana, armaments, implements, relics), `count` (creatures, individual), `items` and `rarity` (items mode), `average`,
+`hoarder`, `coinsOnly`, `seed` (any text) and `rerolls`. The same seed and options give the same roll as the page.
+
+Tests: `node tests/loot.test.js` replays 1,320 rolls the page made before `loot.js` existed, so old roll links keep
+matching. If a change to the tables or roll rules is meant to change rolls, bump `LINK_VERSION` in `loot.js` and
+regenerate `tests/pinned-rolls.json`.
 
 ## Notes
 
