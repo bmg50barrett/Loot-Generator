@@ -134,13 +134,16 @@ function itemFor(o, i) {             // item i, using its own stream so rerollin
 }
 function generate(p, seed, rerolls = []) {
   const { cr, lv: level, th: theme } = p, useAvg = !!p.avg;
+  const mult = p.x > 0 && p.x !== 1 ? p.x : 1;   // treasure multiplier (coins and hoard value, not item count)
   const out = { mode: p.m, cr, level, theme, p, seed, rerolls, money: [], items: [], notes: [], valuables: [] };
+  if (mult !== 1) out.multiplier = mult;
   let itemCount = 0;
   withStream(seed, 'main', () => {
     if (p.m === 'individual') {
       const row = band(DATA.tables.individual, cr);
       const c = coins(row, useAvg);
       if (p.ct > 1) { c.rolled = (c.rolled || `average ${fmt(row.avg)}`) + ` × ${p.ct} creatures`; c.amount *= p.ct; }
+      if (mult !== 1) { c.rolled = (c.rolled || `average ${fmt(row.avg)}`) + ` × ${mult} multiplier`; c.amount = Math.round(c.amount * mult); }
       out.money.push({ label: 'Coins', ...c });
       out.count = p.ct;
     }
@@ -156,6 +159,7 @@ function generate(p, seed, rerolls = []) {
         itemCount += n.total;
       }
       out.hoarder = passes === 2;
+      if (mult !== 1) { budget = Math.round(budget * mult); rolls.push(`× ${mult} multiplier`); }
       out.budget = budget; out.budgetRoll = rolls.join(' + ');
       const split = p.co ? { coinsGp: budget, lines: [] } : splitHoard(budget, theme);
       if (split.coinsGp) out.money.push({ label: 'Coins', amount: split.coinsGp, unit: 'gp', rolled: null });
@@ -205,7 +209,8 @@ function toParams(o = {}) {
     ct: clamp(parseInt(o.count ?? 1), 1, 100),
     n: clamp(parseInt(o.items ?? 1), 1, 20),
     rar: RARITIES.includes(o.rarity) ? o.rarity : 'roll',
-    avg: o.average ? 1 : 0, hd: o.hoarder ? 1 : 0, co: o.coinsOnly ? 1 : 0
+    avg: o.average ? 1 : 0, hd: o.hoarder ? 1 : 0, co: o.coinsOnly ? 1 : 0,
+    ...(o.multiplier > 0 && o.multiplier !== 1 ? { x: Math.round(o.multiplier * 100) / 100 } : {})
   };
 }
 // Party level from a list of PC levels, as the encounter roller takes them: the average, rounded down.
@@ -214,7 +219,7 @@ function partyLevel(levels) {
   return ls.length ? clamp(Math.floor(ls.reduce((a, b) => a + b, 0) / ls.length), 1, 20) : 1;
 }
 // One roll, the same as the page's. opts: mode, cr, level (or levels), theme, count, items, rarity,
-// average, hoarder, coinsOnly, seed (any text; default a fresh one), rerolls (per-item reroll counts).
+// average, hoarder, coinsOnly, multiplier (coins and hoard value), seed (any text; default a fresh one), rerolls (per-item reroll counts).
 function lootRoll(opts = {}) {
   const p = toParams(opts);
   const seed = opts.seed != null ? String(opts.seed) : newSeed();
@@ -235,9 +240,66 @@ function rerollItem(o, i) {          // reroll one item in place; nothing else c
   return o;
 }
 
+// ---------- loot for an encounter ----------
+// Takes what Duckweed's Encounter Roller gives (Encounters.roll(...), or just its encounter part with the levels beside it),
+// or a plain { levels, monsters: [{ name, cr, count, type }] }. The same party facts the roller takes go straight in.
+const CASTER = /\b(mage|wizard|archmage|warlock|sorcer|witch|necromancer|enchanter|evoker|illusionist|conjurer|abjurer|diviner|transmuter|apprentice|lich|alhoon|savant)/i;
+const HOLY = /\b(priest|cult|acolyte|cleric|fanatic|zealot|oracle|monk|inquisitor|paladin|templar)/i;
+function themeFor(monsters) {        // treasure theme from the creatures, weighted by XP
+  const score = { arcana: 0, armaments: 0, relics: 0, any: 0 };
+  for (const m of monsters) {
+    const w = (m.xp || 1) * (m.count || 1), t = String(m.type || '').toLowerCase(), n = String(m.name || '');
+    let th = 'any';
+    if (['fiend', 'undead', 'celestial'].includes(t)) th = 'relics';
+    else if (['aberration', 'elemental', 'construct'].includes(t)) th = 'arcana';
+    else if (['humanoid', 'giant'].includes(t) || /goblin|hobgoblin|bugbear|orc|gnoll|kobold/i.test(n + ' ' + (m.subtype || ''))) th = CASTER.test(n) ? 'arcana' : HOLY.test(n) ? 'relics' : 'armaments';
+    score[th] += w;
+  }
+  const best = Object.entries(score).sort((a, b) => b[1] - a[1])[0];
+  return best[1] > 0 ? best[0] : 'any';
+}
+function encounterParts(enc) {       // -> { levels, code, monsters: [{ name, cr, count, type, xp }] }
+  const e = enc || {};
+  const levels = e.levels || (e.settings && e.settings.levels) || [];
+  let monsters = e.monsters;
+  if (!monsters) {
+    const groups = (e.encounter && e.encounter.groups) || e.groups || [];
+    monsters = groups.map(g => ({ name: g.monster.name, cr: g.monster.cr, count: g.count || 1, type: g.monster.type, subtype: g.monster.subtype, xp: g.monster.xp }));
+  }
+  return { levels, code: e.code || null, monsters: (monsters || []).map(m => ({ ...m, count: Math.max(1, parseInt(m.count || 1)) })) };
+}
+// opts: kind ("individual", the default: pocket coins for each creature group, or "hoard": one hoard by the highest CR),
+// theme ("auto", the default, or any, arcana, armaments, implements, relics), multiplier, average, hoarder, coinsOnly,
+// seed (default: the encounter's seed code + ":loot", so replaying an encounter replays its loot), rerolls (hoard items).
+// Returns null when there is nothing to loot (no creatures).
+function forEncounter(enc, opts = {}) {
+  const { levels, code, monsters } = encounterParts(enc);
+  if (!monsters.length) return null;
+  const kind = opts.kind === 'hoard' ? 'hoard' : 'individual';
+  const level = opts.level ? clamp(parseInt(opts.level), 1, 20) : partyLevel(levels);
+  const cr = Math.max(...monsters.map(m => crNum(m.cr) || 0));
+  const theme = THEME_LABEL[opts.theme] ? opts.theme : themeFor(monsters);
+  const seed = opts.seed != null ? String(opts.seed) : code ? code + ':loot' : newSeed();
+  const shared = { level, theme, multiplier: opts.multiplier, average: opts.average };
+  let parts;
+  if (kind === 'hoard') parts = [lootRoll({ ...shared, mode: 'hoard', cr, hoarder: opts.hoarder, coinsOnly: opts.coinsOnly, seed, rerolls: opts.rerolls })];
+  else parts = monsters.map((m, i) => Object.assign(lootRoll({ ...shared, mode: 'individual', cr: m.cr, count: m.count, seed: `${seed}:${i}` }), { creature: m.name }));
+  const total = parts.reduce((s, o) => s + o.total, 0);
+  const items = parts.reduce((s, o) => s + o.items.length, 0);
+  const label = kind === 'hoard' ? `${parts[0].title} (${THEME_LABEL[theme]})` : 'Individual treasure';
+  return { kind, seed, level, cr, theme, levels, parts, total, items,
+    title: label, summary: `${label}: ${fmt(total)} GP` + (items ? `, ${items} magic item${items > 1 ? 's' : ''}` : '') };
+}
+// Markdown lines for forEncounter's result, as the page's Copy for Obsidian writes them.
+function encounterMarkdown(r) {
+  if (!r) return [];
+  if (r.kind === 'hoard') return markdownLines(r.parts[0]);
+  return r.parts.map(o => `- ${o.creature}${o.count > 1 ? ` (${o.count})` : ''}: ${fmt(o.money[0].amount)} ${o.money[0].unit.toUpperCase()}`);
+}
+
 const Loot = {
   version: LINK_VERSION, DATA, RARITY_LABEL, THEME_LABEL,
-  roll: lootRoll, generate, itemFor, rerollItem, toParams, partyLevel, crNum, newSeed,
+  roll: lootRoll, forEncounter, encounterMarkdown, themeFor, generate, itemFor, rerollItem, toParams, partyLevel, crNum, newSeed,
   totalGp, title, lineText, lineGp, gpValue, ddbUrl, markdownLines, linkHash, fmt
 };
 if (typeof module === 'object' && module.exports) module.exports = Loot;

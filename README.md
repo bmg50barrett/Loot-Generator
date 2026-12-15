@@ -4,8 +4,8 @@ A one-page random treasure roller for D&D 5.5e, using the 2024 Dungeon Master's 
 
 ## Modes
 
-- **Treasure Hoard:** coins and magic item count by monster CR, item rarity by party level, optional treasure theme (Arcana, Armaments, Implements, Relics). Hoard value is broken into coins, gemstones, art objects, trade bars and trade goods. Options for average coins, a hoarder (roll twice) and coins only.
-- **Individual Treasure:** pocket coins by CR, multiplied by the number of creatures.
+- **Treasure Hoard:** coins and magic item count by monster CR, item rarity by party level, optional treasure theme (Arcana, Armaments, Implements, Relics). Hoard value is broken into coins, gemstones, art objects, trade bars and trade goods. Options for average coins, a hoarder (roll twice), coins only and a treasure multiplier.
+- **Individual Treasure:** pocket coins by CR, multiplied by the number of creatures (and the treasure multiplier, if set).
 - **Magic Items Only:** a set number of items by theme, with rolled or chosen rarity.
 
 ## How hoard valuables are split (house rule)
@@ -36,7 +36,32 @@ Loot.rerollItem(o, 0);                                      // reroll one item, 
 Options (all optional): `mode` (hoard, individual, items), `cr` (number or text like "1/2"), `level`, or `levels` (a
 list of PC levels, as the encounter roller takes them; the party level is their average, rounded down), `theme` (any,
 arcana, armaments, implements, relics), `count` (creatures, individual), `items` and `rarity` (items mode), `average`,
-`hoarder`, `coinsOnly`, `seed` (any text) and `rerolls`. The same seed and options give the same roll as the page.
+`hoarder`, `coinsOnly`, `multiplier` (scales coins and hoard value, not item count), `seed` (any text) and `rerolls`.
+The same seed and options give the same roll as the page.
+
+### Loot for an encounter
+
+`Loot.forEncounter` takes what Duckweed's Encounter Roller returns, so the same party facts go straight across:
+
+```js
+const enc = Encounters.roll({ levels: [3, 3, 4, 5], area: "certain" });
+const loot = Loot.forEncounter(enc);                    // individual treasure for each creature group
+const hoard = Loot.forEncounter(enc, { kind: "hoard" }); // one hoard by the encounter's highest CR
+loot.summary; loot.total; loot.parts;                   // parts are ordinary Loot.roll results
+Loot.encounterMarkdown(loot);                           // "- ..." lines for Obsidian
+```
+
+It also takes a plain `{ levels, monsters: [{ name, cr, count, type }] }`. The rules:
+
+- **Party level** is the average of `levels`, rounded down. **CR** for a hoard is the highest CR in the encounter.
+- **Individual** (the default) rolls pocket coins for each creature group, by its CR and multiplied by its count. **Hoard**
+  rolls one hoard; `hoarder` and `coinsOnly` work as on the page.
+- **Theme** is picked from the creatures, weighted by XP: fiends, undead and celestials give Relics; aberrations,
+  elementals and constructs give Arcana; humanoids and giants give Armaments (Arcana for casters, Relics for priests and
+  cultists); anything else gives Any. Pass `theme` to choose.
+- **Seed** defaults to the encounter's seed code plus `:loot`, so the same encounter always gives the same loot, and
+  rolling loot never changes the encounter. Pass `seed` for a fresh roll.
+- `multiplier` scales the treasure (for lower or higher magic games). Returns `null` when there are no creatures.
 
 Tests: `node tests/loot.test.js` replays 1,320 rolls the page made before `loot.js` existed, so old roll links keep
 matching. If a change to the tables or roll rules is meant to change rolls, bump `LINK_VERSION` in `loot.js` and
@@ -47,4 +72,3 @@ regenerate `tests/pinned-rolls.json`.
 - Every magic item name links to its D&D Beyond page (2024 versions; all 393 table entries matched, none needed a 2014 fallback). Variants share their base item's page, e.g. "Ioun Stone (agility)" opens Ioun Stone.
 
 - One source typo corrected: D&D Beyond lists "Potion of Storm Giant Strength (storm)"; it appears here as "Potion of Giant Strength (storm)" to match the other strength potions.
-- Contains DMG content. Private use only.

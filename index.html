@@ -122,6 +122,8 @@
           <option value="implements">Implements</option>
           <option value="relics">Relics</option>
         </select></label>
+      <label class="field" data-show="hoard individual"><span>Treasure multiplier</span>
+        <input type="number" id="mult" min="0.1" max="10" step="0.1" value="1"></label>
       <label class="field" data-show="items"><span>Number of items</span>
         <input type="number" id="itemCount" min="1" max="20" value="1"></label>
       <label class="field" data-show="items"><span>Rarity</span>
@@ -147,7 +149,7 @@
 
   <div id="result" class="card hidden" aria-live="polite"></div>
 
-  <footer>Tables: Dungeon Master's Guide (2024), Random Individual Treasure, Random Treasure Hoard, Magic Item Rarities, and Random Magic Items by theme, Trade Bars, Trade Goods, Gemstones and Art Objects. Item values by rarity from SRD 5.2.1. Item links go to D&amp;D Beyond. Private table tool, not for distribution.</footer>
+  <footer>Tables: Dungeon Master's Guide (2024), Random Individual Treasure, Random Treasure Hoard, Magic Item Rarities, and Random Magic Items by theme, Trade Bars, Trade Goods, Gemstones and Art Objects. Item values by rarity from SRD 5.2.1. Item links go to D&amp;D Beyond.</footer>
 </div>
 
 <script src="loot.js"></script>
@@ -158,15 +160,18 @@ const $ = id => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, isNaN(v) ? lo : v));
 let mode = 'hoard';
 let last = null;
+// Treasure multiplier: only in the link when it isn't 1, so links from before it existed are unchanged.
+const multParam = x => x > 0 && x !== 1 ? { x: Math.round(clamp(x, 0.1, 10) * 100) / 100 } : {};
 
 function readParams() {
   return { m: mode, cr: clamp(parseFloat($('cr').value), 0, 30), lv: clamp(parseInt($('level').value), 1, 20),
     th: $('theme').value, ct: clamp(parseInt($('count').value), 1, 100), n: clamp(parseInt($('itemCount').value), 1, 20),
-    rar: $('rarity').value, avg: $('avg').checked ? 1 : 0, hd: $('hoarder').checked ? 1 : 0, co: $('allCoins').checked ? 1 : 0 };
+    rar: $('rarity').value, avg: $('avg').checked ? 1 : 0, hd: $('hoarder').checked ? 1 : 0, co: $('allCoins').checked ? 1 : 0,
+    ...multParam(parseFloat($('mult').value)) };
 }
 function applyParams(p) {
   $('cr').value = p.cr; $('level').value = p.lv; $('theme').value = p.th; $('count').value = p.ct;
-  $('itemCount').value = p.n; $('rarity').value = p.rar;
+  $('itemCount').value = p.n; $('rarity').value = p.rar; $('mult').value = p.x || 1;
   $('avg').checked = !!p.avg; $('hoarder').checked = !!p.hd; $('allCoins').checked = !!p.co;
   setMode(p.m);
 }
@@ -189,7 +194,7 @@ function loadFromHash() {
   const q = new URLSearchParams(location.hash.slice(1));
   if (!q.get('s') || !q.get('m')) return false;
   const p = { m: q.get('m'), cr: +q.get('cr'), lv: +q.get('lv'), th: q.get('th'), ct: +q.get('ct'), n: +q.get('n'),
-    rar: q.get('rar'), avg: +q.get('avg'), hd: +q.get('hd'), co: +q.get('co') };
+    rar: q.get('rar'), avg: +q.get('avg'), hd: +q.get('hd'), co: +q.get('co'), ...multParam(+q.get('x')) };
   if (!['hoard', 'individual', 'items'].includes(p.m)) return false;
   applyParams(p);
   const rerolls = q.get('r') ? q.get('r').split('.').map(x => +x || 0) : [];
