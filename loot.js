@@ -176,9 +176,10 @@ function generate(p, seed, rerolls = []) {
 const lineGp = v => v.total ?? v.qty * v.each;
 function totalGp(o) { return o.money.reduce((s, c) => s + gpValue(c), 0) + o.valuables.reduce((s, v) => s + lineGp(v), 0) + o.items.reduce((s, it) => s + it.value, 0); }
 function lineText(v) { return v.qty ? `${v.qty} × ${v.name}` : v.count ? `${v.count} × ${fmt(v.each)} GP ${v.kind.toLowerCase()}: ${v.name}` : v.name; }
+const crText = cr => ({ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' })[cr] || String(cr);
 function title(o) {
-  if (o.mode === 'individual') return `Individual Treasure, CR ${o.cr}` + (o.count > 1 ? ` (${o.count} creatures)` : '');
-  if (o.mode === 'hoard') return `${o.hoarder ? 'Hoarder ' : ''}Treasure Hoard, CR ${o.cr}`;
+  if (o.mode === 'individual') return `Individual Treasure, CR ${crText(o.cr)}` + (o.count > 1 ? ` (${o.count} creatures)` : '');
+  if (o.mode === 'hoard') return `${o.hoarder ? 'Hoarder ' : ''}Treasure Hoard, CR ${crText(o.cr)}`;
   return `Magic Items, Level ${o.level}`;
 }
 function markdownLines(o) {          // one "- ..." line per coin pile, valuable and item
@@ -300,7 +301,7 @@ function encounterMarkdown(r) {
 const Loot = {
   version: LINK_VERSION, DATA, RARITY_LABEL, THEME_LABEL,
   roll: lootRoll, forEncounter, encounterMarkdown, themeFor, generate, itemFor, rerollItem, toParams, partyLevel, crNum, newSeed,
-  totalGp, title, lineText, lineGp, gpValue, ddbUrl, markdownLines, linkHash, fmt
+  totalGp, title, crText, lineText, lineGp, gpValue, ddbUrl, markdownLines, linkHash, fmt
 };
 if (typeof module === 'object' && module.exports) module.exports = Loot;
 else root.Loot = Loot;
