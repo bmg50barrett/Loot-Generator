@@ -224,6 +224,7 @@ const hashFor = Loot.linkHash;
 let ownHash = '';
 function show(o, push) {
   last = o; render();
+  if (push && window.Aeldara) Aeldara.reveal($('result')); // (a whole new output fades in, a section at a time; a reroll does not)
   const h = hashFor(o);
   if (location.hash !== h) { ownHash = h; push ? history.pushState(null, '', h) : history.replaceState(null, '', h); }
 }
@@ -244,7 +245,7 @@ function loadFromHash() {
   const rerolls = q.get('r') ? q.get('r').split('.').map(x => +x || 0) : [];
   const o = generate(readParams(), q.get('s'), rerolls);
   o.oldLink = q.get('v') !== Loot.version;
-  ownHash = location.hash; last = o; render();
+  ownHash = location.hash; last = o; render(); if (window.Aeldara) Aeldara.reveal($('result'));
   return true;
 }
 function copyLink() {
