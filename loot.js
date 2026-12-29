@@ -273,7 +273,12 @@ function encounterParts(enc) {       // -> { levels, code, monsters: [{ name, cr
 // opts: kind ("individual", the default: pocket coins for each creature group, or "hoard": one hoard by the highest CR),
 // theme ("auto", the default, or any, arcana, armaments, implements, relics), multiplier, average, hoarder, coinsOnly,
 // seed (default: the encounter's seed code + ":loot", so replaying an encounter replays its loot), rerolls (hoard items).
+// Beasts, oozes and plants carry no coins: they are in `without` ([{ creature, count }]), not in `parts`, which is empty when
+// none of the creatures carries any. Encounters from before that rule keep their coins, so an old seed or link gives the loot
+// it gave: the roller's seed codes (C1....) that do not end in .h3, its mark for encounters rolled since 2026-12-29.
 // Returns null when there is nothing to loot (no creatures).
+const NO_COINS = ['beast', 'ooze', 'plant'];
+const everyoneHasCoins = code => /^C1\./i.test(code || '') && !/\.h3$/i.test(code);
 function forEncounter(enc, opts = {}) {
   const { levels, code, monsters } = encounterParts(enc);
   if (!monsters.length) return null;
@@ -283,20 +288,24 @@ function forEncounter(enc, opts = {}) {
   const theme = THEME_LABEL[opts.theme] ? opts.theme : themeFor(monsters);
   const seed = opts.seed != null ? String(opts.seed) : code ? code + ':loot' : newSeed();
   const shared = { level, theme, multiplier: opts.multiplier, average: opts.average };
+  const carries = m => everyoneHasCoins(code) || !NO_COINS.includes(String(m.type || '').toLowerCase());
+  const without = kind === 'hoard' ? [] : monsters.filter(m => !carries(m)).map(m => ({ creature: m.name, count: m.count }));
   let parts;
   if (kind === 'hoard') parts = [lootRoll({ ...shared, mode: 'hoard', cr, hoarder: opts.hoarder, coinsOnly: opts.coinsOnly, seed, rerolls: opts.rerolls })];
-  else parts = monsters.map((m, i) => Object.assign(lootRoll({ ...shared, mode: 'individual', cr: m.cr, count: m.count, seed: `${seed}:${i}` }), { creature: m.name }));
+  // (the number in the seed is the creature's place in the encounter, whoever else has coins)
+  else parts = monsters.map((m, i) => !carries(m) ? null : Object.assign(lootRoll({ ...shared, mode: 'individual', cr: m.cr, count: m.count, seed: `${seed}:${i}` }), { creature: m.name })).filter(Boolean);
   const total = parts.reduce((s, o) => s + o.total, 0);
   const items = parts.reduce((s, o) => s + o.items.length, 0);
   const label = kind === 'hoard' ? `${parts[0].title} (${THEME_LABEL[theme]})` : 'Individual treasure';
-  return { kind, seed, level, cr, theme, levels, parts, total, items,
-    title: label, summary: `${label}: ${fmt(total)} GP` + (items ? `, ${items} magic item${items > 1 ? 's' : ''}` : '') };
+  return { kind, seed, level, cr, theme, levels, parts, without, total, items,
+    title: label, summary: `${label}: ${parts.length ? `${fmt(total)} GP` : 'none, these creatures carry no coins'}` + (items ? `, ${items} magic item${items > 1 ? 's' : ''}` : '') };
 }
 // Markdown lines for forEncounter's result, as the page's Copy for Obsidian writes them.
 function encounterMarkdown(r) {
   if (!r) return [];
   if (r.kind === 'hoard') return markdownLines(r.parts[0]);
-  return r.parts.map(o => `- ${o.creature}${o.count > 1 ? ` (${o.count})` : ''}: ${fmt(o.money[0].amount)} ${o.money[0].unit.toUpperCase()}`);
+  const who = o => `- ${o.creature}${o.count > 1 ? ` (${o.count})` : ''}: `;
+  return [...r.parts.map(o => `${who(o)}${fmt(o.money[0].amount)} ${o.money[0].unit.toUpperCase()}`), ...r.without.map(o => `${who(o)}no coins`)];
 }
 
 const Loot = {

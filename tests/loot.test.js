@@ -22,6 +22,17 @@ if (JSON.stringify(e1) !== JSON.stringify(e2)) { bad++; console.log('MISMATCH fo
 if (e1.seed !== 'C1.test:loot' || e1.level !== 3 || e1.parts.length !== 2 || e1.parts[1].count !== 2) { bad++; console.log('MISMATCH forEncounter individual'); }
 if (h.cr !== 4 || h.theme !== 'relics' || h.parts[0].mode !== 'hoard') { bad++; console.log('MISMATCH forEncounter hoard'); }
 if (Loot.forEncounter({ levels: [1], monsters: [] }) !== null) { bad++; console.log('MISMATCH forEncounter empty'); }
+// Beasts, oozes and plants carry no coins, except in encounters rolled before that rule (codes that do not end in .h3).
+const zoo = code => ({ code, levels: [3, 3], monsters: [{ name: 'Wolf', cr: '1/4', type: 'beast', count: 3 }, { name: 'Bandit', cr: '1/8', type: 'humanoid', count: 2 }, { name: 'Ochre Jelly', cr: '2', type: 'ooze' }] });
+const was = Loot.forEncounter(zoo('C1.3-3.1100..f.1..shapes...h')), now = Loot.forEncounter(zoo('C1.3-3.1100..f.1..shapes...h3'));
+const same = Loot.forEncounter(zoo('C1.3-3.1100..f.1..shapes...h3'), { seed: was.seed });
+if (was.parts.length !== 3 || was.without.length) { bad++; console.log('MISMATCH older encounters keep their coins'); }
+if (now.parts.map(o => o.creature).join() !== 'Bandit' || now.without.map(o => o.creature + o.count).join() !== 'Wolf3,Ochre Jelly1') { bad++; console.log('MISMATCH who carries coins'); }
+if (JSON.stringify(same.parts[0]) !== JSON.stringify(was.parts[1])) { bad++; console.log('MISMATCH the coins of the others moved'); }
+if (Loot.encounterMarkdown(now).length !== 3 || !/Wolf \(3\): no coins/.test(Loot.encounterMarkdown(now).join('|'))) { bad++; console.log('MISMATCH no coins in Markdown'); }
+const wolves = Loot.forEncounter({ levels: [1], monsters: [{ name: 'Wolf', cr: '1/4', type: 'beast' }] });
+if (!wolves || wolves.parts.length || wolves.total !== 0 || !/no coins/.test(wolves.summary)) { bad++; console.log('MISMATCH only creatures without coins'); }
+if (!(Loot.forEncounter(zoo('x.h3'), { kind: 'hoard' }).total > 0)) { bad++; console.log('MISMATCH a hoard is still a hoard'); }
 const half = Loot.roll({ mode: 'hoard', cr: 3, level: 3, seed: 'm', multiplier: 0.5 }), full = Loot.roll({ mode: 'hoard', cr: 3, level: 3, seed: 'm' });
 if (half.budget !== Math.round(full.budget * 0.5) || !/x=0.5/.test(half.link) || /x=/.test(full.link)) { bad++; console.log('MISMATCH multiplier'); }
 console.log(bad ? `${bad} failures` : `ok: ${pins.length} pinned rolls replay`);

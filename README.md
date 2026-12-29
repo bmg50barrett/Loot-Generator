@@ -56,7 +56,9 @@ Loot.encounterMarkdown(loot);                           // "- ..." lines for Obs
 It also takes a plain `{ levels, monsters: [{ name, cr, count, type }] }`. The rules:
 
 - **Party level** is the average of `levels`, rounded down. **CR** for a hoard is the highest CR in the encounter.
-- **Individual** (the default) rolls pocket coins for each creature group, by its CR and multiplied by its count. **Hoard**
+- **Individual** (the default) rolls pocket coins for each creature group, by its CR and multiplied by its count. Beasts,
+  oozes and plants carry none: they are in `without`, not in `parts` (which can be empty). Encounter Roller seed codes from
+  before this rule (any that does not end in `.h3`) keep the coins they gave. **Hoard**
   rolls one hoard; `hoarder` and `coinsOnly` work as on the page.
 - **Theme** is picked from the creatures, weighted by XP: fiends, undead and celestials give Relics; aberrations,
   elementals and constructs give Arcana; humanoids and giants give Armaments (Arcana for casters, Relics for priests and
