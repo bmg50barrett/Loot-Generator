@@ -65,7 +65,7 @@ It also takes a plain `{ levels, monsters: [{ name, cr, count, type }] }`. The r
   rolling loot never changes the encounter. Pass `seed` for a fresh roll.
 - `multiplier` scales the treasure (for lower or higher magic games). Returns `null` when there are no creatures.
 
-Tests: `node tests/style.test.js` checks the house-style copies match Dungeon-Maker's (with a Dungeon-Maker folder beside this one) and the page uses them. `node tests/loot.test.js` replays 1,320 rolls the page made before `loot.js` existed, so old roll links keep
+Tests: `node tests/links.test.js` opens crafted and broken roll links in the page's own script and checks that nothing from a link reaches the page as HTML. `node tests/style.test.js` checks the house-style copies match Dungeon-Maker's (with a Dungeon-Maker folder beside this one) and the page uses them. `node tests/loot.test.js` replays 1,320 rolls the page made before `loot.js` existed, so old roll links keep
 matching. If a change to the tables or roll rules is meant to change rolls, bump `LINK_VERSION` in `loot.js` and
 regenerate `tests/pinned-rolls.json`.
 
